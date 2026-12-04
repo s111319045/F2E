@@ -1,263 +1,852 @@
-/* 穩定滾動槽位，徹底避免任何因切換簡報或滾動造成的水平位移與寬度跳動 */
-    html {
-      overflow-y: scroll;
-      scrollbar-gutter: stable;
-    }
-    /* 紙質紋理與電子紙刷新模擬動畫 */
-    body {
-      background-color: #F6F5F1;
-      color: #191816;
-      background-image: radial-gradient(#d6d3c9 0.75px, transparent 0.75px);
-      background-size: 24px 24px;
-    }
+/* Hallmark & Unslop Compliant · Synk.paper · Studio & Ink Material Design */
 
-    /* 電子紙局部反轉重繪動畫效果 */
-    @keyframes einkRefresh {
-      0% { filter: invert(0); opacity: 1; }
-      20% { filter: invert(1); opacity: 0.9; }
-      40% { filter: invert(0); opacity: 0.7; }
-      60% { filter: invert(0.9); opacity: 0.85; }
-      80% { filter: invert(0.1); opacity: 0.95; }
-      100% { filter: invert(0); opacity: 1; }
-    }
+:root {
+  /* Paper & Ground Tokens (Studio & Ink Palette - Day Mode) */
+  --color-paper: #F6F5F0;
+  --color-paper-card: #FFFFFF;
+  --color-paper-subtle: #EEECE6;
+  --color-paper-border: #E2DFD7;
+  --color-paper-border-dark: #D4D0C5;
+  --color-dot-grid: rgba(25, 24, 22, 0.06);
 
-    .eink-refreshing {
-      animation: einkRefresh 0.45s ease-in-out;
-    }
+  /* Ink & Typography Tokens */
+  --color-ink: #191816;
+  --color-ink-secondary: #4A4742;
+  --color-ink-muted: #7A766F;
+  --color-ink-light: #A39E94;
 
-    /* 隱藏滾動條但保持滾動 */
-    .no-scrollbar::-webkit-scrollbar {
-      display: none;
-    }
-    .no-scrollbar {
-      -ms-overflow-style: none;
-      scrollbar-width: none;
-    }
+  /* Accent Tokens (Vermilion E-ink Red) */
+  --color-accent: #D93829;
+  --color-accent-soft: rgba(217, 56, 41, 0.08);
+  --color-accent-border: rgba(217, 56, 41, 0.25);
+  --color-accent-ink: #FFFFFF;
 
-    /* 滑桿美化 */
-    input[type=range] {
-      accent-color: #D93829;
-    }
-  
-    /* 特製電子墨水與紙質游標樣式 (Custom E-ink Cursor) */
-    /* 僅在自訂游標成功運行時隱藏原生滑鼠，防止游標消失 */
-    body.custom-cursor-active,
-    body.custom-cursor-active a,
-    body.custom-cursor-active button,
-    body.custom-cursor-active input,
-    body.custom-cursor-active select,
-    body.custom-cursor-active textarea,
-    body.custom-cursor-active [role="button"],
-    body.custom-cursor-active .cursor-pointer {
-      cursor: none !important;
-    }
+  /* Typography (Hallmark / Unslop: 3 distinct roles) */
+  --font-serif: 'Newsreader', 'Noto Serif TC', Georgia, serif;
+  --font-sans: 'Zen Kaku Gothic New', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Zen Kaku Gothic New', ui-monospace, SFMono-Regular, monospace;
 
-    #custom-cursor-wrapper {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100vw;
-      height: 100vh;
-      pointer-events: none;
-      z-index: 99999;
-      overflow: hidden;
-      transition: opacity 0.25s ease-out;
-    }
+  /* Spacing Scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
 
-    #cursor-dot {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 7px;
-      height: 7px;
-      background-color: #191816;
-      border-radius: 50%;
-      pointer-events: none;
-      transform: translate(-50%, -50%);
-      transition: width 0.15s ease, height 0.15s ease, background-color 0.15s ease, transform 0.08s ease-out;
-      will-change: transform;
-      z-index: 100000;
-    }
+  /* Radius Scale */
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-pill: 9999px;
+}
 
-    #cursor-follower {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 36px;
-      height: 36px;
-      border: 1.5px solid rgba(25, 24, 22, 0.45);
-      border-radius: 50%;
-      pointer-events: none;
-      transform: translate(-50%, -50%);
-      transition: width 0.22s cubic-bezier(0.16, 1, 0.3, 1), 
-                  height 0.22s cubic-bezier(0.16, 1, 0.3, 1), 
-                  border-color 0.2s ease, 
-                  background-color 0.2s ease, 
-                  border-radius 0.22s ease,
-                  box-shadow 0.2s ease;
-      will-change: transform;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 99999;
-    }
+/* ======================================================== */
+/* 頂層過渡設定 (Global Smooth Night/Day Transition)          */
+/* ======================================================== */
+html {
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+  overflow-x: clip;
+  scroll-behavior: smooth;
+  transition: background-color 0.4s ease, color 0.4s ease;
+}
 
-    /* 懸停可互動元素狀態 (Buttons, Links, Cards) */
-    #custom-cursor-wrapper.is-hovering #cursor-follower {
-      width: 52px;
-      height: 52px;
-      border: 1.5px dashed #D93829;
-      background-color: rgba(217, 56, 41, 0.08);
-      transform: translate(-50%, -50%) rotate(45deg);
-    }
+body {
+  overflow-x: clip;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-synthesis: none;
+  background-image: radial-gradient(var(--color-dot-grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.4s ease, color 0.4s ease;
+}
 
-    #custom-cursor-wrapper.is-hovering #cursor-dot {
-      width: 5px;
-      height: 5px;
-      background-color: #D93829;
-    }
+/* Display heads & Narrative Editorial Serif (網站大標題與敘事內文：書卷紙感明體) */
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+  min-width: 0;
+  letter-spacing: -0.01em;
+}
 
-    /* 懸停在電子紙螢幕面板時 (Hero Screen / Simulator E-ink Display) */
-    #custom-cursor-wrapper.is-screen-hover #cursor-follower {
-      width: 60px;
-      height: 60px;
-      border: 1.5px solid #141413;
-      border-radius: 14px;
-      background-color: rgba(244, 242, 235, 0.3);
-      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.8) inset, 0 4px 12px rgba(0, 0, 0, 0.08);
-    }
+p {
+  text-wrap: pretty;
+}
 
-    #custom-cursor-wrapper.is-screen-hover #cursor-badge {
-      opacity: 1;
-      transform: scale(1);
-    }
+#hero p,
+#scenarios article p,
+#tech article p,
+footer p {
+  font-family: var(--font-serif);
+  letter-spacing: 0.01em;
+}
 
-    /* 懸停文字輸入框時 */
-    #custom-cursor-wrapper.is-text-hover #cursor-follower {
-      width: 22px;
-      height: 22px;
-      border-color: rgba(25, 24, 22, 0.25);
-      background-color: transparent;
-    }
+/* E-Paper Display Hardware UI (同步板螢幕內：日系極簡黑體 Zen Kaku Gothic New) */
+.epd-screen,
+.epd-screen h2,
+.epd-screen h3,
+.epd-screen p,
+#hero-status-title,
+#hero-epd-title,
+#screen-status-title,
+#hero-status-desc,
+#hero-epd-desc,
+#screen-status-desc {
+  font-family: var(--font-sans) !important;
+  letter-spacing: 0.01em;
+}
 
-    #custom-cursor-wrapper.is-text-hover #cursor-dot {
-      background-color: #D93829;
-    }
+/* 全站同步板統一尺寸與橫式 3:2 螢幕比例 (Unified 3:2 Hardware Aspect Ratio) */
+.epd-frame {
+  width: 100%;
+  max-width: 480px;
+}
 
-    /* 點擊墨水微膠囊擴散波紋動畫 */
-    @keyframes inkRipple {
-      0% {
-        transform: translate(-50%, -50%) scale(0.5);
-        opacity: 0.85;
-        border-color: #D93829;
-      }
-      50% {
-        border-color: #191816;
-      }
-      100% {
-        transform: translate(-50%, -50%) scale(2.8);
-        opacity: 0;
-        border-color: rgba(25, 24, 22, 0.1);
-      }
-    }
+.epd-screen,
+#hw-panel-side,
+#hw-panel-back {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+}
 
-    .cursor-ripple-effect {
-      position: fixed;
-      pointer-events: none;
-      border: 1.5px solid #D93829;
-      border-radius: 50%;
-      width: 24px;
-      height: 24px;
-      animation: inkRipple 0.45s cubic-bezier(0.12, 0.8, 0.25, 1) forwards;
-      z-index: 99998;
-    }
+.epd-screen .font-mono {
+  font-family: var(--font-mono) !important;
+  font-variant-numeric: tabular-nums;
+}
 
-  
-    /* ======================================================== */
-    /* 視差景深與區域聚焦模糊效果 (Section Depth of Field Blur) */
-    
+/* Focus-visible high-contrast ring (Gate 26a & 15) */
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
 
-  
-    /* ======================================================== */
-    /* 右側章節小圓點樣式 (Section Indicator Dots) */
-    /* ======================================================== */
-    .section-dot.active .dot-circle {
-      background-color: #D93829 !important; /* E-ink 專色紅 */
-      transform: scale(1.35) !important;
-      box-shadow: 0 0 0 3px rgba(217, 56, 41, 0.25);
-    }
+/* ======================================================== */
+/* 完美深夜房間環境光模式 (Flawless Night Ambient Mode)        */
+/* ======================================================== */
+html.night-ambient {
+  --color-paper: #2C2A27;
+  --color-paper-card: #373430;
+  --color-paper-subtle: #423E39;
+  --color-paper-border: #4D4943;
+  --color-paper-border-dark: #635E56;
+  --color-dot-grid: rgba(255, 255, 255, 0.08);
 
-  
-    /* 表單防呆震動動畫與便條紙動態樣式 */
-    @keyframes shake {
-      0%, 100% { transform: translateX(0); }
-      20%, 60% { transform: translateX(-6px); }
-      40%, 80% { transform: translateX(6px); }
-    }
-    .animate-shake {
-      animation: shake 0.4s ease-in-out;
-    }
+  --color-ink: #F5F3EC;
+  --color-ink-secondary: #D5D0C5;
+  --color-ink-muted: #BBB6AA;
+  --color-ink-light: #8E897D;
 
-    .sticky-note-card {
-      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .sticky-note-card:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.08);
-    }
-    .sticky-note-tearing {
-      animation: tearOut 0.42s forwards ease-in-out;
-      pointer-events: none;
-    }
-    @keyframes tearOut {
-      0% { transform: rotate(0deg) scale(1); opacity: 1; }
-      50% { transform: rotate(3deg) translateY(12px) scale(0.95); opacity: 0.6; }
-      100% { transform: rotate(-6deg) translateY(35px) scale(0.75); opacity: 0; }
-    }
+  --color-accent-soft: rgba(217, 56, 41, 0.18);
+  --color-accent-border: rgba(217, 56, 41, 0.5);
+}
 
-    /* === 原生 CSS 滾動自然吸附 (不劫持滾輪事件，相容觸控板與高更新率螢幕) === */
-    html.scroll-snap-enabled {
-      scroll-snap-type: y proximity;
-      scroll-behavior: smooth;
-    }
-    html.scroll-snap-enabled section,
-    html.scroll-snap-enabled footer {
-      scroll-snap-align: start;
-      scroll-snap-stop: normal;
-    }
+/* 1. 頁面基底與區塊全面溫暖夜間化 (Warm Tea & Cozy Dim Room) */
+html.night-ambient,
+html.night-ambient body {
+  background-color: #2C2A27 !important;
+  color: #F5F3EC !important;
+}
 
-    /* === 實踐 DRY 原則：抽象實體紙張與微觸感基底樣式 === */
-    .paper-panel {
-      background-color: #FBFBF9;
-      border: 1px solid #E7E5E4;
-      border-radius: 1rem;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-    }
+html.night-ambient header {
+  background-color: rgba(44, 42, 39, 0.94) !important;
+  border-color: #4D4943 !important;
+}
 
-    .mono-badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.25rem 0.625rem;
-      border-radius: 9999px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.75rem;
-      font-weight: 500;
-      border: 1px solid #E7E5E4;
-      background-color: rgba(255, 255, 255, 0.85);
-      color: #44403C;
-    }
+html.night-ambient header nav a {
+  color: #BBB6AA !important;
+}
 
-    .tactile-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: 0.75rem;
-      font-weight: 500;
-      cursor: pointer;
-      user-select: none;
-      transition: all 0.15s ease-in-out;
-    }
-    .tactile-btn:active {
-      transform: scale(0.97);
-    }
-    
+html.night-ambient header nav a:hover {
+  color: #FFFFFF !important;
+}
+
+html.night-ambient #scenarios,
+html.night-ambient #notes,
+html.night-ambient footer {
+  background-color: #252320 !important;
+  border-color: #4D4943 !important;
+}
+
+/* 2. 所有紙材質卡片 (Warm Paper Cards & Containers) */
+html.night-ambient .paper-card {
+  background-color: #373430 !important;
+  border-color: #4D4943 !important;
+  color: #F5F3EC !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.18) !important;
+}
+
+html.night-ambient .paper-card:hover {
+  border-color: #635E56 !important;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25) !important;
+}
+
+/* 3. 文字色彩精確適配 (Text Hierarchy in Warm Night) */
+html.night-ambient h1,
+html.night-ambient h2,
+html.night-ambient h3,
+html.night-ambient .text-stone-900 {
+  color: #F5F3EC !important;
+}
+
+html.night-ambient .text-stone-800 {
+  color: #E8E5DD !important;
+}
+
+html.night-ambient .text-stone-700 {
+  color: #BBB6AA !important;
+}
+
+html.night-ambient .text-stone-600 {
+  color: #BBB6AA !important;
+}
+
+html.night-ambient .text-stone-500 {
+  color: #9E998E !important;
+}
+
+html.night-ambient .text-stone-400 {
+  color: #858075 !important;
+}
+
+/* 4. 邊框色彩自適應 */
+html.night-ambient .border-stone-100,
+html.night-ambient .border-stone-200,
+html.night-ambient .border-stone-300,
+html.night-ambient .border-\[\#E2DFD7\] {
+  border-color: #4D4943 !important;
+}
+
+/* 5. 元素背景反白消除 (溫暖層次微灰) */
+html.night-ambient .bg-white,
+html.night-ambient .bg-white\/80,
+html.night-ambient .bg-white\/90,
+html.night-ambient .bg-white\/70 {
+  background-color: #423E39 !important;
+  color: #F5F3EC !important;
+  border-color: #4D4943 !important;
+}
+
+html.night-ambient #ambient-badge-label {
+  color: #F5F3EC !important;
+}
+
+html.night-ambient .bg-white:hover,
+html.night-ambient .bg-white\/80:hover {
+  background-color: #4C4741 !important;
+}
+
+html.night-ambient .bg-stone-50 {
+  background-color: #373430 !important;
+}
+
+html.night-ambient .bg-stone-100 {
+  background-color: #423E39 !important;
+  color: #E8E5DD !important;
+}
+
+html.night-ambient .bg-stone-200,
+html.night-ambient .bg-stone-200\/80 {
+  background-color: #3D3934 !important;
+  border-color: #4D4943 !important;
+  color: #E8E5DD !important;
+}
+
+/* 6. 輸入框與表單及滑桿 */
+input[type="range"] {
+  height: 6px;
+  background: linear-gradient(to right, #D93829 var(--slider-pct, 20%), #E2DFD7 var(--slider-pct, 20%));
+  border-radius: 9999px;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #D93829;
+  cursor: pointer;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+}
+
+html.night-ambient input[type="range"] {
+  background: linear-gradient(to right, #D93829 var(--slider-pct, 20%), #4D4943 var(--slider-pct, 20%)) !important;
+}
+
+html.night-ambient input[type="range"]::-webkit-slider-thumb {
+  border-color: #2C2A27;
+}
+
+html.night-ambient input:not([type="range"]),
+html.night-ambient textarea,
+html.night-ambient select {
+  background-color: #423E39 !important;
+  color: #F5F3EC !important;
+  border-color: #4D4943 !important;
+}
+
+html.night-ambient input:focus,
+html.night-ambient textarea:focus {
+  border-color: #F5F3EC !important;
+}
+
+html.night-ambient input::placeholder,
+html.night-ambient textarea::placeholder {
+  color: #8A857B !important;
+}
+
+/* 7. 主要操作按鈕在夜間的高對比反轉 */
+html.night-ambient button.bg-stone-900:not(.scenario-btn):not(.hero-chip):not(.hw-view-btn) {
+  background-color: #F5F3EC !important;
+  color: #1A1918 !important;
+}
+
+html.night-ambient button.bg-stone-900:not(.scenario-btn):not(.hero-chip):not(.hw-view-btn):hover {
+  background-color: #FFFFFF !important;
+}
+
+/* 8. 情境選中鈕、外觀切換鈕在夜間模式的選中態 */
+html.night-ambient .scenario-btn.bg-stone-900,
+html.night-ambient .hero-chip.bg-stone-900,
+html.night-ambient .hw-view-btn.bg-stone-900 {
+  background-color: #F5F3EC !important;
+  color: #1A1918 !important;
+  border-color: #F5F3EC !important;
+}
+
+html.night-ambient .scenario-btn:not(.bg-stone-900),
+html.night-ambient .hero-chip:not(.bg-stone-900),
+html.night-ambient .hw-view-btn:not(.bg-stone-900) {
+  background-color: #423E39 !important;
+  border-color: #4D4943 !important;
+  color: #D5D0C5 !important;
+}
+
+html.night-ambient .scenario-btn:not(.bg-stone-900):hover,
+html.night-ambient .hero-chip:not(.bg-stone-900):hover,
+html.night-ambient .hw-view-btn:not(.bg-stone-900):hover {
+  border-color: #6E685E !important;
+  color: #FFFFFF !important;
+}
+
+/* 9. 電子紙內便條卡片樣式 (跟隨電子紙自身的日間 / 夜間水墨模式) */
+.epd-screen .note-item {
+  background-color: #FAF8F3 !important;
+  border-color: #D6D2C8 !important;
+  color: #191816 !important;
+}
+
+.epd-screen .note-item p {
+  color: #191816 !important;
+}
+
+.epd-screen .note-item.note-urgent {
+  background-color: #FDF2F0 !important;
+  border-color: #D93829 !important;
+}
+
+html .epd-screen.epd-night .note-item,
+html.night-ambient .epd-screen.epd-night .note-item {
+  background-color: #2C2B28 !important;
+  border-color: #44413B !important;
+  color: #F2EFE9 !important;
+}
+
+html .epd-screen.epd-night .note-item p,
+html.night-ambient .epd-screen.epd-night .note-item p {
+  color: #ECE9E2 !important;
+}
+
+html .epd-screen.epd-night .note-item.note-urgent,
+html.night-ambient .epd-screen.epd-night .note-item.note-urgent {
+  background-color: #362220 !important;
+  border-color: #D93829 !important;
+}
+
+html .epd-screen.epd-night .note-author-default,
+html.night-ambient .epd-screen.epd-night .note-author-default {
+  background-color: #3E3B35 !important;
+  color: #F2EFE9 !important;
+}
+
+/* 10. 後台抽屜與彈窗 (Night Mode Admin Drawer & Modal) */
+html.night-ambient #admin-drawer {
+  background-color: #2F2D29 !important;
+  border-color: #4D4943 !important;
+  color: #F5F3EC !important;
+}
+
+html.night-ambient #admin-drawer .border-b,
+html.night-ambient #admin-drawer .border-t {
+  border-color: #4D4943 !important;
+}
+
+html.night-ambient #admin-drawer label {
+  color: #BBB6AA !important;
+}
+
+html.night-ambient #admin-auth-modal > div {
+  background-color: #373430 !important;
+  border-color: #4D4943 !important;
+  color: #F5F3EC !important;
+}
+
+html.night-ambient #admin-password-input {
+  background-color: #423E39 !important;
+  border-color: #4D4943 !important;
+  color: #F5F3EC !important;
+}
+
+html.night-ambient #toast-box {
+  background-color: #373430 !important;
+  border: 1px solid #4D4943 !important;
+  color: #F5F3EC !important;
+}
+
+/* 11. 電子紙看版本體：夜間房間真實微光 (Authentic Reflective Paper in Dim Room) */
+/* 保持溫潤紙白與清晰黑墨，不反轉成死黑底，忠實還原電子紙不發光的物理特性 */
+html.night-ambient .epd-frame {
+  background-color: #1E1D1B !important;
+  border-color: #4D4943 !important;
+  box-shadow: 0 25px 60px -10px rgba(0, 0, 0, 0.45) !important;
+}
+
+html.night-ambient .epd-screen {
+  background-color: #E6E1D6 !important;
+  color: #1A1918 !important;
+  border-color: #D2CDC2 !important;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.08) !important;
+}
+
+html.night-ambient .epd-screen .text-stone-900,
+html.night-ambient .epd-screen .text-stone-800 {
+  color: #1A1918 !important;
+}
+
+html.night-ambient .epd-screen .text-stone-600 {
+  color: #55524B !important;
+}
+
+html.night-ambient .epd-screen .border-stone-300 {
+  border-color: #C8C3B8 !important;
+}
+
+html.night-ambient .epd-screen .bg-stone-300 {
+  background-color: #C8C3B8 !important;
+}
+
+/* 11b. 電子紙專屬「夜間顯示模式」(.epd-screen.epd-night) 獨立於網頁環境光 */
+html .epd-screen.epd-night,
+html.night-ambient .epd-screen.epd-night {
+  background-color: #232220 !important;
+  color: #F2EFE9 !important;
+  border-color: #3B3833 !important;
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.35) !important;
+}
+
+html .epd-screen.epd-night .text-stone-900,
+html .epd-screen.epd-night .text-stone-800,
+html.night-ambient .epd-screen.epd-night .text-stone-900,
+html.night-ambient .epd-screen.epd-night .text-stone-800 {
+  color: #F5F3EC !important;
+}
+
+html .epd-screen.epd-night .text-stone-600,
+html .epd-screen.epd-night .text-stone-500,
+html.night-ambient .epd-screen.epd-night .text-stone-600,
+html.night-ambient .epd-screen.epd-night .text-stone-500 {
+  color: #B4AEA2 !important;
+}
+
+html .epd-screen.epd-night .border-stone-300,
+html.night-ambient .epd-screen.epd-night .border-stone-300 {
+  border-color: #3E3B36 !important;
+}
+
+html .epd-screen.epd-night .bg-stone-300,
+html.night-ambient .epd-screen.epd-night .bg-stone-300 {
+  background-color: #3A3732 !important;
+}
+
+html .epd-screen.epd-night #screen-status-badge.bg-stone-900,
+html.night-ambient .epd-screen.epd-night #screen-status-badge.bg-stone-900 {
+  background-color: #F2EFE9 !important;
+  color: #1A1918 !important;
+}
+
+/* 11c. 電子紙日夜模式圖示切換滑塊 (Icon-Only Pill Switch) */
+.epd-theme-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between !important;
+  width: 88px;
+  height: 44px;
+  padding: 5px;
+  border-radius: 9999px !important;
+  background-color: #F3F5F8;
+  border: 1px solid rgba(25, 24, 22, 0.08);
+  transition: background-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s ease, transform 0.14s ease-out;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04);
+  flex-shrink: 0;
+}
+
+.epd-theme-switch-thumb {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: 38px;
+  height: 32px;
+  border-radius: 9999px;
+  background-color: #DCE1E9;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.28s ease;
+  z-index: 1;
+}
+
+.epd-theme-switch-icon {
+  position: relative;
+  z-index: 2;
+  width: 38px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.25s ease;
+}
+
+.epd-theme-switch-icon.sun-icon {
+  color: #111318;
+}
+
+.epd-theme-switch-icon.moon-icon {
+  color: #8D96A5;
+}
+
+/* 夜間啟動狀態 */
+.epd-theme-switch.is-epd-night {
+  background-color: #0E101A !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+.epd-theme-switch.is-epd-night .epd-theme-switch-thumb {
+  transform: translateX(38px);
+  background-color: #2B3350;
+}
+
+.epd-theme-switch.is-epd-night .epd-theme-switch-icon.sun-icon {
+  color: #7B8498;
+}
+
+.epd-theme-switch.is-epd-night .epd-theme-switch-icon.moon-icon {
+  color: #F8FAFC;
+}
+
+/* 12. 自訂圓形線條鼠標在夜間的高對比適配 */
+html.night-ambient .cursor-ring {
+  border-color: rgba(245, 243, 236, 0.75) !important;
+}
+
+html.night-ambient .cursor-ring.is-hovering {
+  border-color: rgba(217, 56, 41, 0.95) !important;
+  background-color: rgba(217, 56, 41, 0.15) !important;
+}
+
+html.night-ambient .cursor-dot {
+  background-color: #F5F3EC !important;
+}
+
+html.night-ambient .cursor-dot.is-hovering {
+  background-color: var(--color-accent) !important;
+}
+
+/* ======================================================== */
+/* 2. 圓形線條自訂鼠標 (Circular Outline Cursor)              */
+/* ======================================================== */
+@media (hover: hover) and (pointer: fine) {
+  body, a, button, input, textarea, select, label {
+    cursor: none !important;
+  }
+}
+
+.cursor-ring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 32px;
+  height: 32px;
+  --ring-scale: 1;
+  border: 1.5px solid rgba(25, 24, 22, 0.65);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 99999;
+  opacity: 0;
+  transform: translate3d(-100px, -100px, 0) translate(-50%, -50%) scale(var(--ring-scale));
+  transition: opacity 0.25s ease-out, border-color 0.22s ease-out, background-color 0.22s ease-out;
+}
+
+.cursor-ring.is-visible {
+  opacity: 1;
+}
+
+.cursor-ring.is-hovering {
+  --ring-scale: 1.56;
+  border-color: rgba(217, 56, 41, 0.85);
+  background-color: rgba(217, 56, 41, 0.06);
+}
+
+.cursor-ring.is-clicking {
+  --ring-scale: 0.88;
+}
+
+.cursor-dot {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 5px;
+  height: 5px;
+  background-color: var(--color-ink);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 100000;
+  opacity: 0;
+  transform: translate3d(-100px, -100px, 0) translate(-50%, -50%);
+  transition: opacity 0.25s ease-out, background-color 0.2s ease-out, transform 0.15s ease-out;
+  will-change: transform;
+}
+
+.cursor-dot.is-visible {
+  opacity: 1;
+}
+
+.cursor-dot.is-hovering {
+  background-color: var(--color-accent);
+}
+
+/* 淺色鼠標樣式 (移到深色處自動變淺色，清晰高對比，不再被深底吃掉) */
+.cursor-ring.is-light-mode {
+  border-color: rgba(245, 243, 236, 0.9) !important;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.45);
+}
+
+.cursor-ring.is-light-mode.is-hovering {
+  border-color: rgba(255, 112, 98, 0.95) !important;
+  background-color: rgba(217, 56, 41, 0.22) !important;
+  box-shadow: 0 0 12px rgba(217, 56, 41, 0.4);
+}
+
+.cursor-dot.is-light-mode {
+  background-color: #FFFFFF !important;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.65);
+}
+
+.cursor-dot.is-light-mode.is-hovering {
+  background-color: #FF5A47 !important;
+}
+
+@media (hover: none) or (pointer: coarse) {
+  .cursor-ring, .cursor-dot {
+    display: none !important;
+  }
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+/* ======================================================== */
+/* 3. 滾動淡入硬體加速 (JS 啟用時才隱藏，確保無 JS 預設可見)  */
+/* ======================================================== */
+html.js-ready .reveal-init {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.42s cubic-bezier(0.16, 1, 0.3, 1), transform 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html.js-ready .reveal-init.is-revealed {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.delay-1 { transition-delay: 0.06s; }
+.delay-2 { transition-delay: 0.12s; }
+.delay-3 { transition-delay: 0.18s; }
+
+/* ======================================================== */
+/* 4. 紙材質卡片與實體觸感 (Tactile Hover & Press)            */
+/* ======================================================== */
+.paper-card {
+  background-color: var(--color-paper-card);
+  border: 1px solid var(--color-paper-border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 1px 3px rgba(25, 24, 22, 0.04), 0 8px 24px -8px rgba(25, 24, 22, 0.04);
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s ease-out, background-color 0.4s ease;
+}
+
+.paper-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 4px 12px rgba(25, 24, 22, 0.06), 0 16px 32px -10px rgba(25, 24, 22, 0.08);
+  border-color: var(--color-paper-border-dark);
+}
+
+.tactile-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.14s ease-out, background-color 0.14s ease-out, border-color 0.14s ease-out, color 0.14s ease-out, box-shadow 0.14s ease-out;
+}
+
+.tactile-btn:hover {
+  transform: translateY(-1px);
+}
+
+.tactile-btn:active {
+  transform: scale(0.97) translateY(0);
+}
+
+/* ======================================================== */
+/* 5. 7.5 吋電子紙硬體外框與水墨波形微動態                    */
+/* ======================================================== */
+.epd-frame {
+  background-color: #24221F;
+  border: 2px solid #3A3732;
+  border-radius: 28px;
+  box-shadow: 0 30px 60px -15px rgba(20, 19, 17, 0.25), 0 0 0 1px rgba(0, 0, 0, 0.1);
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.4s ease, border-color 0.4s ease;
+}
+
+.epd-frame:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 35px 70px -15px rgba(20, 19, 17, 0.3), 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+
+.epd-screen {
+  background-color: #F5F3EC;
+  border: 1px solid #D8D4C8;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.06);
+  transition: background-color 0.4s ease, border-color 0.4s ease, color 0.4s ease;
+}
+
+@keyframes einkWaveform {
+  0% { filter: contrast(1) invert(0); opacity: 1; }
+  22% { filter: contrast(2.2) invert(0.85); opacity: 0.5; }
+  55% { filter: contrast(0.9) invert(0); opacity: 0.85; }
+  82% { filter: contrast(1.2) invert(0.08); opacity: 0.96; }
+  100% { filter: contrast(1) invert(0); opacity: 1; }
+}
+
+.eink-refreshing {
+  animation: einkWaveform 0.28s ease-out;
+}
+
+@keyframes calmPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.85); }
+}
+
+.calm-pulse {
+  animation: calmPulse 2.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes spinSync {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.spin-sync {
+  animation: spinSync 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+#sim-battery-bar, #hero-battery-bar {
+  transition: width 0.32s cubic-bezier(0.34, 1.25, 0.64, 1);
+}
+
+/* ======================================================== */
+/* 6. 硬體視角切換動畫 (Hardware Perspective Views)           */
+/* ======================================================== */
+.hw-view-panel {
+  transition: opacity 0.28s cubic-bezier(0.16, 1, 0.3, 1), transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.hw-view-panel.hw-hidden {
+  display: none;
+  opacity: 0;
+  transform: scale(0.96);
+}
+
+.hw-view-panel.hw-active {
+  display: flex;
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* ======================================================== */
+/* 7. 室友便條物理動態 (Drop-in & Tear-off Physics)           */
+/* ======================================================== */
+.note-item:nth-child(odd) {
+  transform: rotate(-0.5deg);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.note-item:nth-child(even) {
+  transform: rotate(0.6deg);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.note-item:hover {
+  transform: rotate(0deg) translateY(-2px);
+  box-shadow: 0 8px 20px -4px rgba(25, 24, 22, 0.08);
+}
+
+@keyframes noteDropIn {
+  0% { opacity: 0; transform: translateY(-16px) scale(0.9) rotate(-3deg); }
+  65% { transform: translateY(4px) scale(1.02) rotate(1deg); }
+  100% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
+}
+
+.note-drop-in {
+  animation: noteDropIn 0.36s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes tearOff {
+  0% { transform: rotate(0deg) scale(1); opacity: 1; }
+  35% { transform: rotate(4deg) translateY(8px) scale(0.96); opacity: 0.8; }
+  100% { transform: rotate(-8deg) translateY(32px) scale(0.7); opacity: 0; }
+}
+
+.note-tearing {
+  animation: tearOff 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  pointer-events: none;
+}
+
+.modal-pop {
+  animation: modalEnter 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes modalEnter {
+  0% { transform: scale(0.96); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
