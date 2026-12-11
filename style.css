@@ -122,9 +122,7 @@ footer p {
   transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.35s ease, border-color 0.35s ease;
 }
 
-.epd-screen,
-#hw-panel-side,
-#hw-panel-back {
+.epd-screen {
   width: 100%;
   aspect-ratio: 3 / 2;
   overflow: hidden;
@@ -378,21 +376,19 @@ html.night-ambient textarea::placeholder {
 }
 
 /* 主要深色按鈕夜間高對比反轉 */
-html.night-ambient button.bg-stone-900:not(.scenario-btn):not(.hero-chip):not(.hw-view-btn):not(.mode-tab-btn):not(.draw-tool-btn),
+html.night-ambient button.bg-stone-900:not(.scenario-btn):not(.mode-tab-btn):not(.draw-tool-btn),
 html.night-ambient a.bg-stone-900 {
   background-color: #F5F3EC !important;
   color: #1A1918 !important;
 }
 
-html.night-ambient button.bg-stone-900:not(.scenario-btn):not(.hero-chip):not(.hw-view-btn):not(.mode-tab-btn):not(.draw-tool-btn):hover,
+html.night-ambient button.bg-stone-900:not(.scenario-btn):not(.mode-tab-btn):not(.draw-tool-btn):hover,
 html.night-ambient a.bg-stone-900:hover {
   background-color: #FFFFFF !important;
 }
 
 /* 選中切換按鈕在夜間模式的樣式 */
 html.night-ambient .scenario-btn.bg-stone-900,
-html.night-ambient .hero-chip.bg-stone-900,
-html.night-ambient .hw-view-btn.bg-stone-900,
 html.night-ambient .mode-tab-btn.bg-stone-900,
 html.night-ambient .draw-tool-btn.bg-stone-900 {
   background-color: #F5F3EC !important;
@@ -401,8 +397,6 @@ html.night-ambient .draw-tool-btn.bg-stone-900 {
 }
 
 html.night-ambient .scenario-btn:not(.bg-stone-900),
-html.night-ambient .hero-chip:not(.bg-stone-900),
-html.night-ambient .hw-view-btn:not(.bg-stone-900),
 html.night-ambient .mode-tab-btn:not(.bg-stone-900),
 html.night-ambient .draw-tool-btn:not(.bg-stone-900) {
   background-color: #423E39 !important;
@@ -756,16 +750,6 @@ html.night-ambient .epd-screen.epd-night .note-author-default {
 #sim-battery-bar, #hero-battery-bar {
   transition: transform 0.3s cubic-bezier(0.34, 1.25, 0.64, 1);
   transform-origin: left center;
-}
-
-.hw-view-panel.hw-active {
-  display: flex;
-  opacity: 1;
-}
-
-.hw-view-panel.hw-hidden {
-  display: none;
-  opacity: 0;
 }
 
 @keyframes noteDropIn {

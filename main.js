@@ -70,7 +70,10 @@
     appId: "1:930019221167:web:05ab62232db77ad81bbe5a"
   };
 
+  const ADMIN_EMAIL = 'admin@synkpaper.app';
+
   let db = null;
+  let auth = null;
   let firebaseConnected = false;
 
   function updateCloudStatusBadge(connected, label) {
@@ -93,6 +96,7 @@
         window.firebase.initializeApp(FIREBASE_CONFIG);
       }
       db = window.firebase.firestore();
+      auth = window.firebase.auth ? window.firebase.auth() : null;
 
       // 即時監聽 1：所有訪客的表單回饋數據 (survey_responses)
       db.collection('survey_responses')
@@ -359,39 +363,8 @@
   };
 
   // ==========================================
-  // 4. 主頁：硬體 3 視角與看板預設
+  // 4. 情境預設與電子紙刷新動畫
   // ==========================================
-  window.switchHardwareView = function (viewKey) {
-    playClickSound();
-    document.querySelectorAll('.hw-view-btn').forEach(btn => {
-      const match = btn.getAttribute('data-hw-view') === viewKey;
-      if (match) {
-        btn.className = 'hw-view-btn tactile-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-stone-900 text-white shadow-xs';
-      } else {
-        btn.className = 'hw-view-btn tactile-btn px-3 py-1.5 rounded-lg text-xs font-medium text-stone-700 hover:text-stone-900';
-      }
-    });
-
-    ['front', 'side', 'back'].forEach(k => {
-      const panel = document.getElementById(`hw-panel-${k}`);
-      if (panel) {
-        panel.classList.toggle('hw-active', k === viewKey);
-        panel.classList.toggle('hw-hidden', k !== viewKey);
-      }
-    });
-
-    const footerLabel = document.getElementById('hero-hw-footer-label');
-    if (footerLabel) {
-      if (viewKey === 'front') {
-        footerLabel.textContent = '正面視角 · 7.5 吋雙色電子紙 · 靜態 0 瓦耗電';
-      } else if (viewKey === 'side') {
-        footerLabel.textContent = '側面視角 · 12mm 超薄金屬中框 · 頂部靜音微動鍵';
-      } else {
-        footerLabel.textContent = '背面視角 · 4 組 N52 釹鐵硼磁鐵 · 無痕防刮矽膠墊';
-      }
-    }
-  };
-
   const SCENARIO_PRESETS = {
     focus: {
       badge: "DO NOT DISTURB",
@@ -436,40 +409,6 @@
       panel.classList.remove('eink-refresh');
     }, 300);
   }
-
-  window.switchHeroPreset = function (key) {
-    const preset = SCENARIO_PRESETS[key];
-    if (!preset) return;
-    window.switchHardwareView('front');
-
-    document.querySelectorAll('.hero-chip').forEach(btn => {
-      const match = btn.getAttribute('data-hero-preset') === key;
-      if (match) {
-        btn.className = 'hero-chip tactile-btn px-2.5 py-1 rounded-md text-xs font-medium bg-stone-900 text-white shadow-2xs';
-      } else {
-        btn.className = 'hero-chip tactile-btn px-2.5 py-1 rounded-md text-xs font-medium bg-white text-stone-700 hover:bg-stone-50 border border-stone-200';
-      }
-    });
-
-    triggerEinkRefresh('hero-eink-panel', () => {
-      const badge = document.getElementById('hero-status-badge');
-      const title = document.getElementById('hero-status-title');
-      const desc = document.getElementById('hero-status-desc');
-      const batText = document.getElementById('hero-battery-text');
-      const batBar = document.getElementById('hero-battery-bar');
-
-      if (badge) {
-        badge.textContent = preset.badge;
-        badge.className = key === 'focus' || key === 'recharge'
-          ? 'inline-block px-2.5 py-1 rounded bg-[#D93829] text-white font-mono text-xs font-bold shadow-2xs'
-          : 'inline-block px-2.5 py-1 rounded bg-stone-900 text-white font-mono text-xs font-bold shadow-2xs';
-      }
-      if (title) title.textContent = preset.title;
-      if (desc) desc.textContent = preset.desc;
-      if (batText) batText.textContent = `${preset.battery}%`;
-      if (batBar) batBar.style.transform = `scaleX(${preset.battery / 100})`;
-    });
-  };
 
   // ==========================================
   // 5. 第二頁：互動體驗（社交電量 / 留言板 / 塗鴉）
@@ -881,6 +820,7 @@
     const topLivingEl = document.getElementById('stat-top-living');
     const topAgeEl = document.getElementById('stat-top-age');
     const emptyBanner = document.getElementById('analytics-empty-banner');
+    const feedbackCard = document.getElementById('analytics-feedback-card');
     const feedbackList = document.getElementById('analytics-feedback-list');
 
     if (totalEl) totalEl.textContent = String(total);
@@ -892,20 +832,18 @@
     renderBarGroup('chart-age', AGE_OPTIONS, list, 'age');
     renderBarGroup('chart-gender', GENDER_OPTIONS, list, 'gender');
 
+    const commentedList = list.filter(item => (item.comment || '').trim().length > 0);
+    if (feedbackCard) {
+      feedbackCard.classList.toggle('hidden', commentedList.length === 0);
+    }
     if (feedbackList) {
-      if (total === 0) {
-        feedbackList.innerHTML = `<div class="py-6 text-center text-xs text-stone-400">尚未收到任何表單回覆</div>`;
+      if (commentedList.length === 0) {
+        feedbackList.innerHTML = '';
       } else {
-        feedbackList.innerHTML = list.slice(0, 20).map((item, idx) => `
-          <div class="py-3.5 border-b border-stone-200 last:border-b-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="font-mono text-stone-400">#${total - idx}</span>
-              <span class="px-2 py-0.5 rounded bg-stone-100 text-stone-800 font-medium">${escapeHtml(item.living)}</span>
-              <span class="px-2 py-0.5 rounded bg-stone-100 text-stone-700">${escapeHtml(item.age)}</span>
-              <span class="px-2 py-0.5 rounded bg-stone-100 text-stone-700">${escapeHtml(item.gender)}</span>
-              ${item.comment ? `<span class="text-stone-600">${escapeHtml(item.comment)}</span>` : ''}
-            </div>
-            <span class="font-mono text-stone-400 shrink-0">${escapeHtml(item.timestamp)}</span>
+        feedbackList.innerHTML = commentedList.slice(0, 20).map(item => `
+          <div class="py-3.5 border-b border-stone-200 last:border-b-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm">
+            <p class="text-stone-800 leading-relaxed">${escapeHtml(item.comment.trim())}</p>
+            <span class="font-mono text-xs text-stone-400 shrink-0">${escapeHtml(item.timestamp)}</span>
           </div>
         `).join('');
       }
@@ -1114,7 +1052,7 @@
       living,
       age,
       gender,
-      comment,
+      comment: comment.slice(0, 300),
       timestamp: new Date().toLocaleString('zh-TW', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }),
       createdAtMs: nowMs
     };
@@ -1172,6 +1110,10 @@
 
   window.requestAdminAccess = function () {
     playClickSound();
+    if (auth && auth.currentUser && auth.currentUser.email === ADMIN_EMAIL) {
+      window.openAdminDrawer();
+      return;
+    }
     const modal = document.getElementById('admin-auth-modal');
     if (modal) {
       modal.classList.remove('hidden');
@@ -1188,20 +1130,59 @@
     document.getElementById('admin-auth-modal')?.classList.add('hidden');
   };
 
-  window.submitAdminAuth = function (e) {
+  window.submitAdminAuth = async function (e) {
     e.preventDefault();
     const input = document.getElementById('admin-password-input');
-    if (input && input.value.trim() === '1314') {
+    const submitBtn = document.getElementById('admin-auth-submit-btn');
+    const password = input ? input.value : '';
+    if (!password) return;
+
+    if (!auth) {
+      showToast('雲端驗證服務尚未載入，請檢查網路連線');
+      return;
+    }
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = '驗證中...';
+    }
+
+    try {
+      await auth.signInWithEmailAndPassword(ADMIN_EMAIL, password);
       playClickSound();
       window.closeAdminAuthModal();
       window.openAdminDrawer();
-    } else {
-      showToast('密碼錯誤，請重新輸入');
+      showToast('管理員驗證成功');
+    } catch (err) {
+      console.warn('Admin auth failed:', err.code || err);
+      if (err && err.code === 'auth/too-many-requests') {
+        showToast('嘗試次數過多，請稍後再試');
+      } else {
+        showToast('密碼錯誤，請重新輸入');
+      }
       if (input) {
         input.value = '';
         input.focus();
       }
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = '驗證';
+      }
     }
+  };
+
+  window.logoutAdmin = async function () {
+    playClickSound();
+    if (auth && auth.currentUser) {
+      try {
+        await auth.signOut();
+      } catch (err) {
+        console.warn('Admin signOut failed:', err);
+      }
+    }
+    window.closeAdminDrawer();
+    showToast('已登出管理員帳號');
   };
 
   window.openAdminDrawer = function () {
