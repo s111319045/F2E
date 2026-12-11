@@ -1,32 +1,26 @@
 /**
- * Synk.paper - Core Application Logic
- * Studio & Ink Engine with 3 Premium Haptic Experiences:
- * 1. Day / Night Ambient Light Toggle (關燈 / 深夜房間環境光)
- * 2. Web Audio Synthesized Micro-Haptic Sounds (細緻實體物理微音效)
- * 3. 3-View Hardware Perspective (正面 / 側面 12mm / 背面磁吸免打孔)
- * 100% Vanilla JS · Zero Dependencies · 60fps/120fps Hardware Accelerated
+ * Synk.paper v2.0 - 5-Page Multi-View & Interactive E-Paper Engine
+ * 100% Vanilla JS · Zero External Dependencies · Offline Web Audio Haptics
  */
 
 (function () {
   'use strict';
 
-  // 1. 預設資料結構（嚴格預設全空，無任何未提供資訊）
-  const DEFAULT_CONFIG = {
-    hero: {
-      title: "無聲的默契，剛剛好的距離。",
-      subtitle: "專為合租生活打造的低功耗電子紙看板。不發光、免牽線，無聲化解日常摩擦。"
-    },
+  const STORAGE_KEY = 'synk_paper_v7_multipage';
+
+  const DEFAULT_STATE = {
     cms: {
       tag: "",
       announcement: ""
     },
+    teamBlocks: [],
+    surveyResponses: [],
     sim: {
-      status: "FOCUS",
+      status: "focus",
       badge: "DO NOT DISTURB",
       title: "線上專案研討中",
       desc: "預計 17:30 結束，路過請放輕腳步",
-      battery: 20,
-      time: "15:42"
+      battery: 20
     },
     notes: [
       { id: 1, author: "室友 A", text: "明天早上 9 點有房東檢查，客廳衣服記得收！", color: "white", time: "14:20" },
@@ -34,25 +28,25 @@
     ]
   };
 
-  let state = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
-
-  const STORAGE_KEY = 'synk_paper_v6_clean';
+  let state = JSON.parse(JSON.stringify(DEFAULT_STATE));
 
   function loadSavedState() {
     try {
-      for (let i = 1; i <= 5; i++) {
-        localStorage.removeItem(`synk_paper_v${i}`);
-        localStorage.removeItem(`synk_paper_v${i}_clean`);
-      }
-      localStorage.removeItem('synk_paper_cms');
-
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        state = Object.assign(state, parsed);
+        state = {
+          ...JSON.parse(JSON.stringify(DEFAULT_STATE)),
+          ...parsed,
+          cms: { ...DEFAULT_STATE.cms, ...(parsed.cms || {}) },
+          sim: { ...DEFAULT_STATE.sim, ...(parsed.sim || {}) },
+          teamBlocks: Array.isArray(parsed.teamBlocks) ? parsed.teamBlocks : [],
+          surveyResponses: Array.isArray(parsed.surveyResponses) ? parsed.surveyResponses : [],
+          notes: Array.isArray(parsed.notes) ? parsed.notes : DEFAULT_STATE.notes
+        };
       }
     } catch (e) {
-      console.warn("Using default clean state:", e);
+      console.warn('Using clean default state:', e);
     }
   }
 
@@ -60,22 +54,117 @@
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {
-      console.warn("Storage save failed:", e);
+      console.warn('Storage save failed:', e);
     }
   }
 
   // ==========================================
-  // 2. 實體微音效合成引擎 (Web Audio API Haptics)
+  // 0. Firebase Firestore 雲端即時資料庫引擎
+  // ==========================================
+  const FIREBASE_CONFIG = {
+    apiKey: "AIzaSyD48sOe1Y2QQ90UxeO293ePso8z8yGN7F4",
+    authDomain: "synkpaper-40997.firebaseapp.com",
+    projectId: "synkpaper-40997",
+    storageBucket: "synkpaper-40997.firebasestorage.app",
+    messagingSenderId: "930019221167",
+    appId: "1:930019221167:web:05ab62232db77ad81bbe5a"
+  };
+
+  let db = null;
+  let firebaseConnected = false;
+
+  function updateCloudStatusBadge(connected, label) {
+    const el = document.getElementById('analytics-cloud-status');
+    if (!el) return;
+    if (connected) {
+      el.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>${escapeHtml(label || '雲端即時同步中')}</span>`;
+    } else {
+      el.innerHTML = `<span class="w-2 h-2 rounded-full bg-stone-400"></span><span>${escapeHtml(label || '本地暫存模式')}</span>`;
+    }
+  }
+
+  function initFirebaseCloud() {
+    try {
+      if (typeof window.firebase === 'undefined' || !window.firebase.firestore) {
+        updateCloudStatusBadge(false, '離線模式（僅本地暫存）');
+        return;
+      }
+      if (!window.firebase.apps.length) {
+        window.firebase.initializeApp(FIREBASE_CONFIG);
+      }
+      db = window.firebase.firestore();
+
+      // 即時監聽 1：所有訪客的表單回饋數據 (survey_responses)
+      db.collection('survey_responses')
+        .orderBy('createdAtMs', 'desc')
+        .onSnapshot(
+          (snapshot) => {
+            firebaseConnected = true;
+            updateCloudStatusBadge(true, 'Firebase 雲端即時同步中');
+            const remoteList = [];
+            snapshot.forEach((doc) => {
+              const d = doc.data();
+              remoteList.push({
+                id: doc.id,
+                living: d.living || '',
+                age: d.age || '',
+                gender: d.gender || '',
+                comment: d.comment || '',
+                timestamp: d.timestamp || ''
+              });
+            });
+            state.surveyResponses = remoteList;
+            saveCurrentState();
+            renderAnalytics();
+            renderAdminSurveyList();
+          },
+          (err) => {
+            console.warn('Firestore survey listener error:', err);
+            updateCloudStatusBadge(false, '雲端連線受限（請檢查 Firestore 規則）');
+          }
+        );
+
+      // 即時監聽 2：微後台公告與團隊介紹內容 (site_config/main)
+      db.collection('site_config')
+        .doc('main')
+        .onSnapshot(
+          (doc) => {
+            if (doc.exists) {
+              const data = doc.data();
+              if (data.cms) {
+                state.cms = {
+                  tag: data.cms.tag || '',
+                  announcement: data.cms.announcement || ''
+                };
+              }
+              if (Array.isArray(data.teamBlocks)) {
+                state.teamBlocks = data.teamBlocks;
+              }
+              saveCurrentState();
+              renderCmsView();
+              renderTeamPage();
+            }
+          },
+          (err) => {
+            console.warn('Firestore site_config listener error:', err);
+          }
+        );
+    } catch (e) {
+      console.warn('Firebase init fallback to local:', e);
+      updateCloudStatusBadge(false, '本地暫存模式');
+    }
+  }
+
+  // ==========================================
+  // 1. Web Audio API 實體微音效引擎 (預設靜音)
   // ==========================================
   let soundEnabled = false;
   let audioCtx = null;
 
   function getAudioContext() {
-    if (!audioCtx) {
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (AudioContextClass) {
-        audioCtx = new AudioContextClass();
-      }
+    if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioCtx();
     }
     if (audioCtx && audioCtx.state === 'suspended') {
       audioCtx.resume();
@@ -83,11 +172,9 @@
     return audioCtx;
   }
 
-  // 音效開關切換 (保持原按鈕底色與圖示色，不反白被背景吃掉)
   window.toggleSound = function () {
     soundEnabled = !soundEnabled;
     const icon = document.getElementById('sound-icon');
-
     if (soundEnabled) {
       getAudioContext();
       playClickSound();
@@ -100,7 +187,6 @@
     if (window.lucide) window.lucide.createIcons();
   };
 
-  // 1. 水墨微波形沉積聲 (Relay micro-tick)
   function playEinkSound() {
     if (!soundEnabled) return;
     try {
@@ -108,66 +194,45 @@
       if (!ctx) return;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      const filter = ctx.createBiquadFilter();
-
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(320, ctx.currentTime);
-
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(140, ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(45, ctx.currentTime + 0.045);
-
-      gain.gain.setValueAtTime(0.18, ctx.currentTime);
+      osc.frequency.setValueAtTime(1150, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(280, ctx.currentTime + 0.045);
+      gain.gain.setValueAtTime(0.08, ctx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.045);
-
-      osc.connect(filter);
-      filter.connect(gain);
+      osc.connect(gain);
       gain.connect(ctx.destination);
-
       osc.start();
-      osc.stop(ctx.currentTime + 0.05);
-    } catch (e) {
-      // 容錯無聲
-    }
+      osc.stop(ctx.currentTime + 0.045);
+    } catch (e) {}
   }
 
-  // 2. 撕紙真實物理聲 (Sticky Note Tear Rustle)
   function playTearSound() {
     if (!soundEnabled) return;
     try {
       const ctx = getAudioContext();
       if (!ctx) return;
-      const bufferSize = ctx.sampleRate * 0.12;
+      const bufferSize = ctx.sampleRate * 0.14;
       const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
       const data = buffer.getChannelData(0);
-
       for (let i = 0; i < bufferSize; i++) {
-        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.035));
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.45));
       }
-
       const noise = ctx.createBufferSource();
       noise.buffer = buffer;
-
       const filter = ctx.createBiquadFilter();
       filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(1100, ctx.currentTime);
-      filter.Q.setValueAtTime(1.8, ctx.currentTime);
-
+      filter.frequency.setValueAtTime(2400, ctx.currentTime);
+      filter.Q.setValueAtTime(1.5, ctx.currentTime);
       const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.22, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
-
+      gain.gain.setValueAtTime(0.18, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.14);
       noise.connect(filter);
       filter.connect(gain);
       gain.connect(ctx.destination);
-
       noise.start();
-    } catch (e) {
-      // 容錯無聲
-    }
+    } catch (e) {}
   }
 
-  // 3. 實體按鍵微觸感 (Button Soft Click)
   function playClickSound() {
     if (!soundEnabled) return;
     try {
@@ -175,51 +240,97 @@
       if (!ctx) return;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-
       osc.type = 'sine';
       osc.frequency.setValueAtTime(540, ctx.currentTime);
       osc.frequency.exponentialRampToValueAtTime(180, ctx.currentTime + 0.025);
-
-      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      gain.gain.setValueAtTime(0.14, ctx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.025);
-
       osc.connect(gain);
       gain.connect(ctx.destination);
-
       osc.start();
       osc.stop(ctx.currentTime + 0.025);
-    } catch (e) {
-      // 容錯無聲
-    }
+    } catch (e) {}
   }
 
   // ==========================================
-  // 3. 關燈 / 房間環境光切換 (Day / Night Ambient Toggle)
+  // 2. 五分頁路由切換系統 (Hash Router)
+  // ==========================================
+  const VALID_PAGES = ['home', 'interactive', 'analytics', 'team', 'survey'];
+  let currentPage = 'home';
+
+  window.switchPage = function (pageId, opts) {
+    const target = VALID_PAGES.includes(pageId) ? pageId : 'home';
+    const skipHash = opts && opts.skipHash;
+    const subMode = opts && opts.mode;
+
+    if (!skipHash && window.location.hash !== `#${target}`) {
+      window.location.hash = target;
+    }
+
+    currentPage = target;
+
+    document.querySelectorAll('.page-view').forEach(sec => {
+      sec.classList.toggle('is-active', sec.id === `page-${target}`);
+    });
+
+    document.querySelectorAll('[data-page-link]').forEach(link => {
+      const active = link.getAttribute('data-page-link') === target;
+      link.classList.toggle('is-active', active);
+      if (active) {
+        link.setAttribute('aria-current', 'page');
+      } else {
+        link.removeAttribute('aria-current');
+      }
+    });
+
+    if (target === 'interactive') {
+      if (subMode) {
+        switchInteractiveMode(subMode, true);
+      } else if (currentInteractiveMode === 'draw') {
+        requestAnimationFrame(resizeDrawCanvas);
+      }
+    }
+
+    if (target === 'analytics') {
+      renderAnalytics();
+    }
+
+    if (target === 'team') {
+      renderTeamPage();
+    }
+
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    if (window.lucide) window.lucide.createIcons();
+  };
+
+  function handleHashChange() {
+    const raw = (window.location.hash || '#home').replace('#', '').trim();
+    const page = VALID_PAGES.includes(raw) ? raw : 'home';
+    window.switchPage(page, { skipHash: true });
+  }
+
+  // ==========================================
+  // 3. 網頁環境光 & 電子紙獨立日夜模式
   // ==========================================
   let isNightAmbient = false;
 
   window.toggleAmbientLight = function () {
     isNightAmbient = !isNightAmbient;
     playClickSound();
-
     const html = document.documentElement;
     const icon = document.getElementById('ambient-icon');
-
     if (isNightAmbient) {
       html.classList.add('night-ambient');
       if (icon) icon.setAttribute('data-lucide', 'sun');
-      showToast('已切換至深夜房間環境（微膠囊漫反射零刺眼藍光）');
+      showToast('已切換至深夜房間環境光');
     } else {
       html.classList.remove('night-ambient');
       if (icon) icon.setAttribute('data-lucide', 'moon');
-      showToast('已切換回白天自然光模式');
+      showToast('已切換回白天自然光');
     }
     if (window.lucide) window.lucide.createIcons();
   };
 
-  // ==========================================
-  // 3b. 電子紙專屬白天 / 夜晚模式切換 (不影響網頁背景)
-  // ==========================================
   let isEpdNightMode = false;
 
   window.toggleEpdNightMode = function () {
@@ -232,8 +343,7 @@
       toggleBtn.setAttribute('aria-pressed', isEpdNightMode ? 'true' : 'false');
     }
 
-    const screens = document.querySelectorAll('.epd-screen');
-    screens.forEach((screen) => {
+    document.querySelectorAll('.epd-screen').forEach(screen => {
       screen.classList.remove('eink-refresh');
       void screen.offsetWidth;
       screen.classList.add('eink-refresh');
@@ -242,19 +352,17 @@
       }, 110);
       setTimeout(() => {
         screen.classList.remove('eink-refresh');
-      }, 320);
+      }, 300);
     });
 
     showToast(isEpdNightMode ? '電子紙已切換為夜間深色水墨模式' : '電子紙已切換為日間紙白水墨模式');
   };
 
   // ==========================================
-  // 4. 房門硬體視角切換 (正面 / 側面 12mm / 背面磁吸)
+  // 4. 主頁：硬體 3 視角與看板預設
   // ==========================================
   window.switchHardwareView = function (viewKey) {
     playClickSound();
-
-    // 更新選中按鈕
     document.querySelectorAll('.hw-view-btn').forEach(btn => {
       const match = btn.getAttribute('data-hw-view') === viewKey;
       if (match) {
@@ -264,186 +372,26 @@
       }
     });
 
-    // 面板切換
-    const panels = {
-      front: document.getElementById('hw-panel-front'),
-      side: document.getElementById('hw-panel-side'),
-      back: document.getElementById('hw-panel-back')
-    };
-
-    Object.keys(panels).forEach(k => {
-      const panel = panels[k];
+    ['front', 'side', 'back'].forEach(k => {
+      const panel = document.getElementById(`hw-panel-${k}`);
       if (panel) {
-        if (k === viewKey) {
-          panel.classList.remove('hw-hidden');
-          panel.classList.add('hw-active');
-        } else {
-          panel.classList.remove('hw-active');
-          panel.classList.add('hw-hidden');
-        }
+        panel.classList.toggle('hw-active', k === viewKey);
+        panel.classList.toggle('hw-hidden', k !== viewKey);
       }
     });
 
-    // 視角說明文字更新
-    const descEl = document.getElementById('hw-view-desc');
-    if (descEl) {
+    const footerLabel = document.getElementById('hero-hw-footer-label');
+    if (footerLabel) {
       if (viewKey === 'front') {
-        descEl.textContent = '正面視角 · 7.5" 雙色電子紙 · 微膠囊雙穩態顯示 · 靜態 0 瓦耗電';
+        footerLabel.textContent = '正面視角 · 7.5 吋雙色電子紙 · 靜態 0 瓦耗電';
       } else if (viewKey === 'side') {
-        descEl.textContent = '側面視角 · 12mm 航太級超薄金屬中框 · 頂部靜音微動鍵 · Type-C 緊急快充';
-      } else if (viewKey === 'back') {
-        descEl.textContent = '背面視角 · 4 組 N52 強力釹鐵硼永磁體 · 醫療級防刮矽膠墊 · 木門掛繩槽';
+        footerLabel.textContent = '側面視角 · 12mm 超薄金屬中框 · 頂部靜音微動鍵';
+      } else {
+        footerLabel.textContent = '背面視角 · 4 組 N52 釹鐵硼磁鐵 · 無痕防刮矽膠墊';
       }
     }
   };
 
-  // ==========================================
-  // 5. 圓形線條自訂鼠標引擎 (Circular Outline Cursor)
-  // ==========================================
-  function initCustomCursor() {
-    const ring = document.getElementById('custom-cursor-ring');
-    const dot = document.getElementById('custom-cursor-dot');
-    if (!ring || !dot) return;
-
-    if (window.matchMedia('(hover: none) or (pointer: coarse)').matches) {
-      return;
-    }
-
-    let mouseX = -100;
-    let mouseY = -100;
-    let ringX = -100;
-    let ringY = -100;
-    let isVisible = false;
-
-    // 智能深色物件與暗部背景偵測
-    function checkIsDark(el) {
-      if (!el) return false;
-      // 1. 電子紙螢幕本體依自身日夜狀態判定
-      const epdScreen = el.closest && el.closest('.epd-screen');
-      if (epdScreen) {
-        return epdScreen.classList.contains('epd-night');
-      }
-      // 1b. 電子紙日夜開關滑塊
-      const epdSwitch = el.closest && el.closest('.epd-theme-switch');
-      if (epdSwitch) {
-        return epdSwitch.classList.contains('is-epd-night');
-      }
-      // 2. 明確深色外框、黑色按鈕、吐司提示框
-      if (el.closest && el.closest('.epd-frame, .bg-stone-900, .bg-stone-950, .bg-black, .bg-stone-800, #toast-box')) {
-        return true;
-      }
-      // 3. 深夜環境光模式下的整體判定
-      if (document.documentElement.classList.contains('night-ambient')) {
-        if (el.closest && el.closest('button.bg-stone-900:not(.scenario-btn), .scenario-btn.bg-stone-900, .hw-view-btn.bg-stone-900')) {
-          return false; // 夜間模式反白按鈕
-        }
-        return true; // 其餘深夜背景皆為暖深色
-      }
-      // 4. 白天模式下逐層檢查背景色感知亮度 (YIQ 演算法)
-      let cur = el;
-      while (cur && cur !== document.documentElement) {
-        const bg = window.getComputedStyle(cur).backgroundColor;
-        if (bg && bg !== 'transparent' && bg !== 'rgba(0, 0, 0, 0)') {
-          const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
-          if (m) {
-            const r = parseInt(m[1], 10);
-            const g = parseInt(m[2], 10);
-            const b = parseInt(m[3], 10);
-            const lum = (r * 299 + g * 587 + b * 114) / 1000;
-            return lum < 135;
-          }
-        }
-        cur = cur.parentElement;
-      }
-      return false;
-    }
-
-    window.addEventListener('pointermove', (e) => {
-      mouseX = e.clientX;
-      mouseY = e.clientY;
-
-      dot.style.transform = `translate3d(${mouseX}px, ${mouseY}px, 0) translate(-50%, -50%)`;
-
-      // 移到深色處自動變淺色鼠標，離開自動切回深墨色
-      const isDark = checkIsDark(e.target);
-      if (isDark) {
-        ring.classList.add('is-light-mode');
-        dot.classList.add('is-light-mode');
-      } else {
-        ring.classList.remove('is-light-mode');
-        dot.classList.remove('is-light-mode');
-      }
-
-      if (!isVisible) {
-        isVisible = true;
-        ring.classList.add('is-visible');
-        dot.classList.add('is-visible');
-        ringX = mouseX;
-        ringY = mouseY;
-      }
-    }, { passive: true });
-
-    document.addEventListener('mouseleave', () => {
-      ring.classList.remove('is-visible');
-      dot.classList.remove('is-visible');
-      isVisible = false;
-    });
-
-    document.addEventListener('mouseenter', () => {
-      ring.classList.add('is-visible');
-      dot.classList.add('is-visible');
-      isVisible = true;
-    });
-
-    const INTERACTIVE_SELECTOR = 'a, button, input, textarea, select, [role="button"], .tactile-btn, .scenario-btn, .hero-chip, .note-color-btn, input[type="range"], .paper-card';
-
-    document.addEventListener('pointerover', (e) => {
-      if (!e.target) return;
-      const target = e.target.closest(INTERACTIVE_SELECTOR);
-      if (target) {
-        ring.classList.add('is-hovering');
-        dot.classList.add('is-hovering');
-      }
-    }, { passive: true });
-
-    document.addEventListener('pointerout', (e) => {
-      if (!e.target) return;
-      const target = e.target.closest(INTERACTIVE_SELECTOR);
-      if (target) {
-        const related = e.relatedTarget ? e.relatedTarget.closest(INTERACTIVE_SELECTOR) : null;
-        if (!related) {
-          ring.classList.remove('is-hovering');
-          dot.classList.remove('is-hovering');
-        }
-      }
-    }, { passive: true });
-
-    window.addEventListener('pointerdown', () => {
-      ring.classList.add('is-clicking');
-    }, { passive: true });
-
-    window.addEventListener('pointerup', () => {
-      ring.classList.remove('is-clicking');
-    }, { passive: true });
-
-    let ringScale = 1;
-
-    function renderCursor() {
-      if (isVisible) {
-        ringX += (mouseX - ringX) * 0.22;
-        ringY += (mouseY - ringY) * 0.22;
-        const targetScale = ring.classList.contains('is-clicking') ? 0.88 : (ring.classList.contains('is-hovering') ? 1.56 : 1);
-        ringScale += (targetScale - ringScale) * 0.2;
-        ring.style.transform = `translate3d(${ringX.toFixed(2)}px, ${ringY.toFixed(2)}px, 0) translate(-50%, -50%) scale(${ringScale.toFixed(3)})`;
-      }
-      requestAnimationFrame(renderCursor);
-    }
-    requestAnimationFrame(renderCursor);
-  }
-
-  // ==========================================
-  // 6. 模擬器情境預設與微動態引擎
-  // ==========================================
   const SCENARIO_PRESETS = {
     focus: {
       badge: "DO NOT DISTURB",
@@ -454,50 +402,45 @@
     recharge: {
       badge: "SOCIAL RECHARGE",
       title: "今日社交電量已耗盡",
-      desc: "只想安靜看書充電，暫時不想講話～",
+      desc: "只想安靜看書充電，暫時不想講話",
       battery: 20
     },
     away: {
       badge: "AWAY",
-      title: "外出上課 / 圖書館",
+      title: "外出上課與圖書館",
       desc: "預計晚間 21:00 返家，包裹請先幫忙收",
       battery: 85
     },
     party: {
       badge: "WELCOME",
       title: "客廳有朋友到訪聚會",
-      desc: "正在煮晚餐，歡迎出來一起吃！",
+      desc: "正在煮晚餐，歡迎出來一起吃",
       battery: 95
     }
   };
 
+  function triggerEinkRefresh(panelId, callback) {
+    const panel = document.getElementById(panelId);
+    playEinkSound();
+    if (!panel) {
+      if (callback) callback();
+      return;
+    }
+    panel.classList.remove('eink-refresh');
+    void panel.offsetWidth;
+    panel.classList.add('eink-refresh');
+    setTimeout(() => {
+      if (callback) callback();
+    }, 110);
+    setTimeout(() => {
+      panel.classList.remove('eink-refresh');
+    }, 300);
+  }
+
   window.switchHeroPreset = function (key) {
-    playClickSound();
     const preset = SCENARIO_PRESETS[key];
     if (!preset) return;
-
-    const heroScreen = document.getElementById('hero-eink-panel');
-    if (heroScreen) {
-      heroScreen.classList.add('eink-refreshing');
-      playEinkSound();
-      setTimeout(() => {
-        const badge = document.getElementById('hero-status-badge');
-        const title = document.getElementById('hero-status-title');
-        const desc = document.getElementById('hero-status-desc');
-        const batteryText = document.getElementById('hero-battery-text');
-        const batteryBar = document.getElementById('hero-battery-bar');
-
-        if (badge) badge.textContent = preset.badge;
-        if (title) title.textContent = preset.title;
-        if (desc) desc.textContent = preset.desc;
-        if (batteryText) batteryText.textContent = `${preset.battery}%`;
-        if (batteryBar) batteryBar.style.width = `${preset.battery}%`;
-      }, 140);
-
-      setTimeout(() => {
-        heroScreen.classList.remove('eink-refreshing');
-      }, 280);
-    }
+    window.switchHardwareView('front');
 
     document.querySelectorAll('.hero-chip').forEach(btn => {
       const match = btn.getAttribute('data-hero-preset') === key;
@@ -507,88 +450,120 @@
         btn.className = 'hero-chip tactile-btn px-2.5 py-1 rounded-md text-xs font-medium bg-white text-stone-700 hover:bg-stone-50 border border-stone-200';
       }
     });
+
+    triggerEinkRefresh('hero-eink-panel', () => {
+      const badge = document.getElementById('hero-status-badge');
+      const title = document.getElementById('hero-status-title');
+      const desc = document.getElementById('hero-status-desc');
+      const batText = document.getElementById('hero-battery-text');
+      const batBar = document.getElementById('hero-battery-bar');
+
+      if (badge) {
+        badge.textContent = preset.badge;
+        badge.className = key === 'focus' || key === 'recharge'
+          ? 'inline-block px-2.5 py-1 rounded bg-[#D93829] text-white font-mono text-xs font-bold shadow-2xs'
+          : 'inline-block px-2.5 py-1 rounded bg-stone-900 text-white font-mono text-xs font-bold shadow-2xs';
+      }
+      if (title) title.textContent = preset.title;
+      if (desc) desc.textContent = preset.desc;
+      if (batText) batText.textContent = `${preset.battery}%`;
+      if (batBar) batBar.style.transform = `scaleX(${preset.battery / 100})`;
+    });
   };
 
-  window.previewScenarioInSim = function (key) {
-    playClickSound();
-    const simSection = document.getElementById('simulator');
-    if (simSection) {
-      simSection.scrollIntoView({ behavior: 'smooth' });
-      setTimeout(() => {
-        window.selectScenario(key);
-      }, 350);
+  // ==========================================
+  // 5. 第二頁：互動體驗（社交電量 / 留言板 / 塗鴉）
+  // ==========================================
+  let currentInteractiveMode = 'battery';
+
+  window.switchInteractiveMode = function (mode, silent) {
+    if (!['battery', 'notes', 'draw'].includes(mode)) return;
+    currentInteractiveMode = mode;
+    if (!silent) playEinkSound();
+
+    // 更新三模式按鈕 (精巧單行排列，與電子紙日夜開關並排於 480px 外框上方)
+    document.querySelectorAll('.mode-tab-btn').forEach(btn => {
+      const active = btn.getAttribute('data-mode') === mode;
+      if (active) {
+        btn.className = 'mode-tab-btn tactile-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium bg-stone-900 text-white shadow-xs flex items-center gap-1 whitespace-nowrap';
+      } else {
+        btn.className = 'mode-tab-btn tactile-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium text-stone-700 hover:text-stone-900 flex items-center gap-1 whitespace-nowrap';
+      }
+    });
+
+    // 切換左側控制台
+    ['battery', 'notes', 'draw'].forEach(m => {
+      const ctrl = document.getElementById(`ctrl-mode-${m}`);
+      if (ctrl) ctrl.classList.toggle('hidden', m !== mode);
+    });
+
+    // 切換右側 3:2 電子紙螢幕內容（附水墨微刷新）
+    const applyScreen = () => {
+      ['battery', 'notes', 'draw'].forEach(m => {
+        const view = document.getElementById(`epd-mode-${m}`);
+        if (view) {
+          view.classList.toggle('hidden', m !== mode);
+          view.classList.toggle('flex', m === mode);
+        }
+      });
+
+      const headerLabel = document.getElementById('interactive-hw-header');
+      const footerLabel = document.getElementById('interactive-hw-footer');
+      if (headerLabel && footerLabel) {
+        if (mode === 'battery') {
+          headerLabel.textContent = 'ROOM A · SOCIAL BATTERY';
+          footerLabel.textContent = '社交電量模式 · 雙色 E-ink 0.28s 局部刷新';
+        } else if (mode === 'notes') {
+          headerLabel.textContent = 'FRIDGE · MEMO BOARD';
+          footerLabel.textContent = '留言板模式 · 磁吸冰箱面板長駐顯示';
+        } else {
+          headerLabel.textContent = 'STUDIO · INK CANVAS';
+          footerLabel.textContent = '塗鴉模式 · 支援滑鼠與觸控雙色水墨手繪';
+        }
+      }
+
+      if (mode === 'draw') {
+        requestAnimationFrame(resizeDrawCanvas);
+      }
+      if (window.lucide) window.lucide.createIcons();
+    };
+
+    if (silent) {
+      applyScreen();
+    } else {
+      triggerEinkRefresh('interactive-epd-screen', applyScreen);
     }
   };
 
+  // --- 模式 A：社交電量 ---
   window.selectScenario = function (key) {
-    playClickSound();
     const preset = SCENARIO_PRESETS[key];
     if (!preset) return;
 
     document.querySelectorAll('.scenario-btn').forEach(btn => {
-      const isTarget = btn.getAttribute('data-scenario') === key;
-      if (isTarget) {
+      const match = btn.getAttribute('data-scenario') === key;
+      if (match) {
         btn.className = 'scenario-btn tactile-btn w-full p-3.5 rounded-xl border-2 border-stone-900 bg-stone-900 text-white font-medium text-left flex items-center justify-between shadow-xs';
       } else {
         btn.className = 'scenario-btn tactile-btn w-full p-3.5 rounded-xl border border-stone-200 bg-white hover:border-stone-400 text-stone-800 font-medium text-left flex items-center justify-between';
       }
     });
 
-    triggerEinkRefresh(() => {
+    triggerEinkRefresh('interactive-epd-screen', () => {
+      state.sim.status = key;
       state.sim.badge = preset.badge;
       state.sim.title = preset.title;
       state.sim.desc = preset.desc;
       state.sim.battery = preset.battery;
-
-      const slider = document.getElementById('battery-slider');
-      if (slider) {
-        slider.value = preset.battery;
-        slider.style.setProperty('--slider-pct', `${preset.battery}%`);
-      }
-
+      saveCurrentState();
       renderSimulatorDisplay();
     });
   };
 
   window.updateBatteryFromSlider = function (val) {
     state.sim.battery = parseInt(val, 10);
-    const label = document.getElementById('battery-val-label');
-    if (label) label.textContent = `${state.sim.battery}%`;
-
-    const slider = document.getElementById('battery-slider');
-    if (slider) slider.style.setProperty('--slider-pct', `${state.sim.battery}%`);
-
-    const bar = document.getElementById('sim-battery-bar');
-    if (bar) bar.style.width = `${state.sim.battery}%`;
-
-    const screenBattery = document.getElementById('screen-battery-num');
-    if (screenBattery) screenBattery.textContent = `${state.sim.battery}%`;
+    renderSimulatorDisplay();
   };
-
-  function triggerEinkRefresh(callback) {
-    const screen = document.getElementById('eink-display-panel');
-    const syncIcon = document.getElementById('sim-sync-icon');
-
-    playEinkSound();
-
-    if (syncIcon) {
-      syncIcon.classList.remove('spin-sync');
-      void syncIcon.offsetWidth;
-      syncIcon.classList.add('spin-sync');
-    }
-
-    if (screen) {
-      screen.classList.add('eink-refreshing');
-      setTimeout(() => {
-        if (callback) callback();
-      }, 140);
-      setTimeout(() => {
-        screen.classList.remove('eink-refreshing');
-      }, 280);
-    } else if (callback) {
-      callback();
-    }
-  }
 
   function renderSimulatorDisplay() {
     const badgeEl = document.getElementById('screen-status-badge');
@@ -597,43 +572,39 @@
     const batteryNum = document.getElementById('screen-battery-num');
     const batteryBar = document.getElementById('sim-battery-bar');
     const sliderLabel = document.getElementById('battery-val-label');
+    const slider = document.getElementById('battery-slider');
 
     if (badgeEl) badgeEl.textContent = state.sim.badge;
     if (titleEl) titleEl.textContent = state.sim.title;
     if (descEl) descEl.textContent = state.sim.desc;
     if (batteryNum) batteryNum.textContent = `${state.sim.battery}%`;
-    if (batteryBar) batteryBar.style.width = `${state.sim.battery}%`;
+    if (batteryBar) batteryBar.style.transform = `scaleX(${state.sim.battery / 100})`;
     if (sliderLabel) sliderLabel.textContent = `${state.sim.battery}%`;
-    const slider = document.getElementById('battery-slider');
     if (slider) {
       slider.value = state.sim.battery;
       slider.style.setProperty('--slider-pct', `${state.sim.battery}%`);
     }
   }
 
-  // ==========================================
-  // 7. 室友便條備忘牆（張貼水墨刷新 + 撕下物理動態）
-  // ==========================================
-  function triggerNotesEinkRefresh() {
-    const screen = document.getElementById('notes-epd-screen');
-    if (!screen) return;
-    screen.classList.remove('eink-refresh');
-    void screen.offsetWidth;
-    screen.classList.add('eink-refresh');
-    setTimeout(() => {
-      screen.classList.remove('eink-refresh');
-    }, 320);
-  }
+  // --- 模式 B：留言板 ---
+  window.selectedNoteColor = 'white';
+
+  window.setNoteColor = function (color) {
+    playClickSound();
+    window.selectedNoteColor = color;
+    document.querySelectorAll('.note-color-btn').forEach(btn => {
+      const match = btn.getAttribute('data-color') === color;
+      btn.classList.toggle('ring-2', match);
+      btn.classList.toggle('ring-stone-900', match);
+    });
+  };
 
   window.addNote = function (e) {
     if (e) e.preventDefault();
-    playEinkSound();
-
     const textInput = document.getElementById('note-text-input');
     const authorInput = document.getElementById('note-author-input');
     const text = textInput ? textInput.value.trim() : '';
     const author = authorInput ? authorInput.value.trim() : '室友';
-
     if (!text) return;
 
     const newNote = {
@@ -646,14 +617,11 @@
 
     state.notes.unshift(newNote);
     saveCurrentState();
-    triggerNotesEinkRefresh();
-    renderNotes(newNote.id);
-
+    triggerEinkRefresh('interactive-epd-screen', () => renderNotes(newNote.id));
     if (textInput) textInput.value = '';
-    showToast('便條已無聲同步至電子紙看板！');
+    showToast('便條已同步至電子紙留言板');
   };
 
-  // 撕下便條（真實物理撕落動畫與紙張音效）
   window.removeNote = function (id) {
     playTearSound();
     const card = document.getElementById(`note-card-${id}`);
@@ -662,41 +630,27 @@
       setTimeout(() => {
         state.notes = state.notes.filter(n => n.id !== id);
         saveCurrentState();
-        triggerNotesEinkRefresh();
-        renderNotes();
-        showToast('已撕下便條並從看板清除');
-      }, 300);
+        triggerEinkRefresh('interactive-epd-screen', () => renderNotes());
+        showToast('已撕下便條');
+      }, 260);
     } else {
       state.notes = state.notes.filter(n => n.id !== id);
       saveCurrentState();
-      triggerNotesEinkRefresh();
       renderNotes();
     }
-  };
-
-  window.setNoteColor = function (color) {
-    playClickSound();
-    window.selectedNoteColor = color;
-    document.querySelectorAll('.note-color-btn').forEach(btn => {
-      const match = btn.getAttribute('data-color') === color;
-      btn.classList.toggle('ring-2', match);
-      btn.classList.toggle('ring-stone-900', match);
-    });
   };
 
   function renderNotes(justAddedId) {
     const container = document.getElementById('notes-grid');
     const countBadge = document.getElementById('notes-count-badge');
-    if (countBadge) {
-      countBadge.textContent = `${state.notes.length} 則便條`;
-    }
+    if (countBadge) countBadge.textContent = `${state.notes.length} 則便條`;
     if (!container) return;
 
     if (state.notes.length === 0) {
       container.innerHTML = `
-        <div class="col-span-full py-16 text-center text-stone-500 text-sm border border-dashed border-stone-300 rounded-xl flex flex-col items-center justify-center gap-2">
-          <span class="font-mono text-xs opacity-70">E-INK STANDBY · 0 瓦靜態待機</span>
-          <span>目前沒有便條，隨手寫一張留給室友吧</span>
+        <div class="col-span-full py-12 text-center text-stone-500 text-xs border border-dashed border-stone-300 rounded-xl flex flex-col items-center justify-center gap-1.5">
+          <span class="font-mono opacity-75">E-INK STANDBY · 0W</span>
+          <span>目前沒有便條，從左側寫一張貼上同步板吧</span>
         </div>
       `;
       return;
@@ -707,16 +661,15 @@
       const noteVariant = isRed ? 'note-urgent' : '';
       const authorBadge = isRed ? 'bg-[#D93829] text-white' : 'note-author-default bg-stone-200/80 text-stone-800';
       const animClass = (justAddedId && note.id === justAddedId) ? 'note-drop-in' : '';
-
       return `
-        <article id="note-card-${note.id}" class="note-item ${noteVariant} ${animClass} p-4 rounded-xl border flex flex-col justify-between space-y-3 relative group">
+        <article id="note-card-${note.id}" class="note-item ${noteVariant} ${animClass} p-3.5 rounded-xl border flex flex-col justify-between space-y-2.5">
           <div class="flex items-center justify-between text-xs">
             <span class="px-2 py-0.5 rounded font-medium ${authorBadge}">${escapeHtml(note.author)}</span>
-            <span class="text-stone-500 font-mono text-xs">${escapeHtml(note.time)}</span>
+            <span class="text-stone-500 font-mono">${escapeHtml(note.time)}</span>
           </div>
-          <p class="text-sm leading-relaxed">${escapeHtml(note.text)}</p>
+          <p class="text-xs sm:text-sm leading-relaxed">${escapeHtml(note.text)}</p>
           <div class="flex justify-end pt-1 border-t border-stone-300/60">
-            <button type="button" onclick="removeNote(${note.id})" class="text-xs text-stone-500 hover:text-[#D93829] transition-colors" title="撕下標記完成">
+            <button type="button" onclick="removeNote(${note.id})" class="text-xs text-stone-500 hover:text-[#D93829] transition-colors">
               撕下完成 ✕
             </button>
           </div>
@@ -725,40 +678,433 @@
     }).join('');
   }
 
+  // --- 模式 C：雙色水墨塗鴉板 ---
+  let drawTool = 'black'; // 'black' | 'red' | 'eraser'
+  let drawWidth = 3;
+  let isDrawing = false;
+  let drawStrokes = [];
+  let currentStroke = null;
+
+  window.setDrawTool = function (tool) {
+    playClickSound();
+    drawTool = tool;
+    document.querySelectorAll('.draw-tool-btn').forEach(btn => {
+      const active = btn.getAttribute('data-draw-tool') === tool;
+      if (active) {
+        btn.className = 'draw-tool-btn tactile-btn px-3 py-2 rounded-lg text-xs font-medium bg-stone-900 text-white border border-stone-900 flex items-center gap-1.5';
+      } else {
+        btn.className = 'draw-tool-btn tactile-btn px-3 py-2 rounded-lg text-xs font-medium bg-white text-stone-700 border border-stone-200 hover:border-stone-400 flex items-center gap-1.5';
+      }
+    });
+  };
+
+  window.setDrawWidth = function (size) {
+    playClickSound();
+    drawWidth = size;
+    document.querySelectorAll('.draw-size-btn').forEach(btn => {
+      const active = parseInt(btn.getAttribute('data-draw-size'), 10) === size;
+      btn.classList.toggle('ring-2', active);
+      btn.classList.toggle('ring-stone-900', active);
+    });
+  };
+
+  window.undoDrawStroke = function () {
+    if (drawStrokes.length === 0) return;
+    playClickSound();
+    drawStrokes.pop();
+    redrawCanvas();
+  };
+
+  window.clearDrawCanvas = function () {
+    drawStrokes = [];
+    triggerEinkRefresh('interactive-epd-screen', () => {
+      redrawCanvas();
+      showToast('已清除塗鴉畫布');
+    });
+  };
+
+  window.syncDrawToEink = function () {
+    triggerEinkRefresh('interactive-epd-screen', () => {
+      showToast('手繪塗鴉已無聲同步至電子紙看板');
+    });
+  };
+
+  function resizeDrawCanvas() {
+    const canvas = document.getElementById('epd-draw-canvas');
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    redrawCanvas();
+  }
+
+  function redrawCanvas() {
+    const canvas = document.getElementById('epd-draw-canvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const rect = canvas.getBoundingClientRect();
+    ctx.clearRect(0, 0, rect.width, rect.height);
+
+    const isNight = document.getElementById('interactive-epd-screen')?.classList.contains('epd-night');
+    const hint = document.getElementById('draw-empty-hint');
+    if (hint) hint.classList.toggle('hidden', drawStrokes.length > 0);
+
+    for (const stroke of drawStrokes) {
+      if (stroke.points.length < 2) continue;
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = stroke.width;
+      if (stroke.tool === 'eraser') {
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.strokeStyle = 'rgba(0,0,0,1)';
+      } else if (stroke.tool === 'red') {
+        ctx.strokeStyle = '#D93829';
+      } else {
+        ctx.strokeStyle = isNight ? '#F2EFE9' : '#191816';
+      }
+      ctx.beginPath();
+      ctx.moveTo(stroke.points[0].x * rect.width, stroke.points[0].y * rect.height);
+      for (let i = 1; i < stroke.points.length; i++) {
+        ctx.lineTo(stroke.points[i].x * rect.width, stroke.points[i].y * rect.height);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function initDrawCanvas() {
+    const canvas = document.getElementById('epd-draw-canvas');
+    if (!canvas) return;
+
+    function getPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
+        y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
+      };
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      canvas.setPointerCapture(e.pointerId);
+      isDrawing = true;
+      const pt = getPos(e);
+      currentStroke = {
+        tool: drawTool,
+        width: drawTool === 'eraser' ? drawWidth * 4 : drawWidth,
+        points: [pt, { x: pt.x + 0.0005, y: pt.y + 0.0005 }]
+      };
+      drawStrokes.push(currentStroke);
+      redrawCanvas();
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!isDrawing || !currentStroke) return;
+      e.preventDefault();
+      currentStroke.points.push(getPos(e));
+      redrawCanvas();
+    });
+
+    const stopDraw = () => {
+      isDrawing = false;
+      currentStroke = null;
+    };
+    canvas.addEventListener('pointerup', stopDraw);
+    canvas.addEventListener('pointercancel', stopDraw);
+    window.addEventListener('resize', () => {
+      if (currentPage === 'interactive' && currentInteractiveMode === 'draw') {
+        resizeDrawCanvas();
+      }
+    });
+  }
+
   // ==========================================
-  // 8. 模態框與微後台抽屜
+  // 6. 第三頁：用戶回饋數據分析 (預設嚴格空白)
+  // ==========================================
+  const LIVING_OPTIONS = ['與室友合租', '學生宿舍', '獨居租屋', '與家人同住'];
+  const AGE_OPTIONS = ['18 歲以下', '18 至 24 歲', '25 至 34 歲', '35 至 44 歲', '45 歲以上'];
+  const GENDER_OPTIONS = ['男', '女', '其他'];
+
+  function renderBarGroup(containerId, options, responses, field) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+
+    const total = responses.length;
+    if (total === 0) {
+      el.innerHTML = `<div class="py-6 text-center text-xs text-stone-400">尚無回饋資料</div>`;
+      return;
+    }
+
+    const counts = options.map(opt => ({
+      label: opt,
+      count: responses.filter(r => r[field] === opt).length
+    }));
+    const maxCount = Math.max(...counts.map(c => c.count), 1);
+
+    el.innerHTML = counts.map(item => {
+      const pct = Math.round((item.count / total) * 100);
+      const isTop = item.count > 0 && item.count === maxCount;
+      const barColor = isTop ? 'bg-[#D93829]' : 'bg-stone-700';
+      return `
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-stone-700 font-medium">${escapeHtml(item.label)}</span>
+            <span class="font-mono tabular-nums text-stone-500">${item.count} 筆 (${pct}%)</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-stone-200 overflow-hidden">
+            <div class="h-full rounded-full ${barColor} transition-transform duration-300 origin-left" style="transform: scaleX(${pct / 100});"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function getTopValue(responses, field) {
+    if (responses.length === 0) return '尚無資料';
+    const map = {};
+    for (const r of responses) {
+      map[r[field]] = (map[r[field]] || 0) + 1;
+    }
+    return Object.entries(map).sort((a, b) => b[1] - a[1])[0][0];
+  }
+
+  function renderAnalytics() {
+    const list = state.surveyResponses || [];
+    const total = list.length;
+
+    const totalEl = document.getElementById('stat-total-count');
+    const topLivingEl = document.getElementById('stat-top-living');
+    const topAgeEl = document.getElementById('stat-top-age');
+    const emptyBanner = document.getElementById('analytics-empty-banner');
+    const feedbackList = document.getElementById('analytics-feedback-list');
+
+    if (totalEl) totalEl.textContent = String(total);
+    if (topLivingEl) topLivingEl.textContent = getTopValue(list, 'living');
+    if (topAgeEl) topAgeEl.textContent = getTopValue(list, 'age');
+    if (emptyBanner) emptyBanner.classList.toggle('hidden', total > 0);
+
+    renderBarGroup('chart-living', LIVING_OPTIONS, list, 'living');
+    renderBarGroup('chart-age', AGE_OPTIONS, list, 'age');
+    renderBarGroup('chart-gender', GENDER_OPTIONS, list, 'gender');
+
+    if (feedbackList) {
+      if (total === 0) {
+        feedbackList.innerHTML = `<div class="py-6 text-center text-xs text-stone-400">尚未收到任何表單回覆</div>`;
+      } else {
+        feedbackList.innerHTML = list.slice(0, 20).map((item, idx) => `
+          <div class="py-3.5 border-b border-stone-200 last:border-b-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-mono text-stone-400">#${total - idx}</span>
+              <span class="px-2 py-0.5 rounded bg-stone-100 text-stone-800 font-medium">${escapeHtml(item.living)}</span>
+              <span class="px-2 py-0.5 rounded bg-stone-100 text-stone-700">${escapeHtml(item.age)}</span>
+              <span class="px-2 py-0.5 rounded bg-stone-100 text-stone-700">${escapeHtml(item.gender)}</span>
+              ${item.comment ? `<span class="text-stone-600">${escapeHtml(item.comment)}</span>` : ''}
+            </div>
+            <span class="font-mono text-stone-400 shrink-0">${escapeHtml(item.timestamp)}</span>
+          </div>
+        `).join('');
+      }
+    }
+  }
+
+  // ==========================================
+  // 7. 第四頁：團隊介紹（後台動態新增標題與內文）
+  // ==========================================
+  function renderTeamPage() {
+    const container = document.getElementById('team-content-container');
+    if (!container) return;
+
+    const validBlocks = (state.teamBlocks || []).filter(b => (b.title && b.title.trim()) || (b.content && b.content.trim()));
+
+    if (validBlocks.length === 0) {
+      container.innerHTML = `
+        <div class="paper-card p-10 sm:p-12 text-center space-y-4">
+          <div class="w-10 h-10 rounded-full bg-stone-100 text-stone-500 mx-auto flex items-center justify-center">
+            <i data-lucide="file-text" class="w-5 h-5"></i>
+          </div>
+          <div class="space-y-1.5">
+            <h3 class="text-lg font-bold text-stone-900">團隊介紹尚未填寫</h3>
+            <p class="text-sm text-stone-500 max-w-md mx-auto">
+              此頁面預設保持空白。請從頁尾「後台管理」或下方按鈕登入微後台，即可自由新增多組標題與內文欄位。
+            </p>
+          </div>
+          <div class="pt-2">
+            <button type="button" onclick="requestAdminAccess()" class="tactile-btn px-5 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium">
+              開啟微後台新增內容
+            </button>
+          </div>
+        </div>
+      `;
+      if (window.lucide) window.lucide.createIcons();
+      return;
+    }
+
+    container.innerHTML = `
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        ${validBlocks.map((b, i) => `
+          <article class="paper-card p-7 sm:p-8 space-y-3 team-prose">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xl font-bold text-stone-900">${escapeHtml(b.title || '未命名標題')}</h3>
+              <span class="font-mono text-xs text-stone-400">0${i + 1}</span>
+            </div>
+            <p class="text-sm sm:text-base text-stone-600 leading-relaxed whitespace-pre-line">${escapeHtml(b.content || '')}</p>
+          </article>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  // 後台動態欄位管理
+  let draftTeamBlocks = [];
+
+  function renderAdminTeamEditor() {
+    const listEl = document.getElementById('admin-team-blocks-list');
+    if (!listEl) return;
+
+    if (draftTeamBlocks.length === 0) {
+      draftTeamBlocks = [{ id: Date.now(), title: '', content: '' }];
+    }
+
+    listEl.innerHTML = draftTeamBlocks.map((block, index) => `
+      <div class="p-3.5 rounded-xl border border-stone-200 bg-stone-50 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-mono text-stone-500">區塊 #${index + 1}</span>
+          <button type="button" onclick="removeAdminTeamBlock(${index})" class="text-xs text-stone-400 hover:text-[#D93829]" title="刪除此區塊">
+            刪除 ✕
+          </button>
+        </div>
+        <input type="text" value="${escapeHtml(block.title)}" oninput="updateAdminTeamBlock(${index}, 'title', this.value)" placeholder="輸入標題（留空不顯示）" class="w-full px-3 py-2 text-sm rounded-lg border border-stone-200 bg-white focus:outline-none focus:border-stone-900" />
+        <textarea rows="3" oninput="updateAdminTeamBlock(${index}, 'content', this.value)" placeholder="輸入內文描述..." class="w-full px-3 py-2 text-sm rounded-lg border border-stone-200 bg-white focus:outline-none focus:border-stone-900 resize-none">${escapeHtml(block.content)}</textarea>
+      </div>
+    `).join('');
+  }
+
+  window.addAdminTeamBlock = function () {
+    playClickSound();
+    draftTeamBlocks.push({ id: Date.now(), title: '', content: '' });
+    renderAdminTeamEditor();
+  };
+
+  window.removeAdminTeamBlock = function (index) {
+    playClickSound();
+    draftTeamBlocks.splice(index, 1);
+    if (draftTeamBlocks.length === 0) {
+      draftTeamBlocks.push({ id: Date.now(), title: '', content: '' });
+    }
+    renderAdminTeamEditor();
+  };
+
+  window.updateAdminTeamBlock = function (index, field, val) {
+    if (draftTeamBlocks[index]) {
+      draftTeamBlocks[index][field] = val;
+    }
+  };
+
+  // ==========================================
+  // 8. 第五頁：體驗表單（同意閘門 -> 選擇題 -> 感謝）
+  // ==========================================
+  window.acceptSurveyConsent = function () {
+    playClickSound();
+    const stepConsent = document.getElementById('survey-step-consent');
+    const stepDeclined = document.getElementById('survey-step-declined');
+    const stepForm = document.getElementById('survey-step-form');
+    const stepThanks = document.getElementById('survey-step-thanks');
+    if (stepConsent) stepConsent.classList.add('hidden');
+    if (stepDeclined) stepDeclined.classList.add('hidden');
+    if (stepThanks) stepThanks.classList.add('hidden');
+    if (stepForm) stepForm.classList.remove('hidden');
+  };
+
+  window.declineSurveyConsent = function () {
+    playClickSound();
+    const stepConsent = document.getElementById('survey-step-consent');
+    const stepDeclined = document.getElementById('survey-step-declined');
+    const stepForm = document.getElementById('survey-step-form');
+    const stepThanks = document.getElementById('survey-step-thanks');
+    if (stepConsent) stepConsent.classList.add('hidden');
+    if (stepForm) stepForm.classList.add('hidden');
+    if (stepThanks) stepThanks.classList.add('hidden');
+    if (stepDeclined) stepDeclined.classList.remove('hidden');
+  };
+
+  window.submitSurveyForm = async function (e) {
+    e.preventDefault();
+    const form = e.target;
+    const living = form.querySelector('input[name="survey-living"]:checked')?.value;
+    const age = form.querySelector('input[name="survey-age"]:checked')?.value;
+    const gender = form.querySelector('input[name="survey-gender"]:checked')?.value;
+    const comment = (document.getElementById('survey-comment')?.value || '').trim();
+
+    if (!living || !age || !gender) {
+      showToast('請完整填寫居住模式、年齡段與性別三個選擇題');
+      return;
+    }
+
+    playEinkSound();
+    const nowMs = Date.now();
+    const entry = {
+      living,
+      age,
+      gender,
+      comment,
+      timestamp: new Date().toLocaleString('zh-TW', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }),
+      createdAtMs: nowMs
+    };
+
+    let savedToCloud = false;
+    if (db) {
+      try {
+        await db.collection('survey_responses').add(entry);
+        savedToCloud = true;
+      } catch (err) {
+        console.warn('Cloud survey save failed, falling back to local:', err);
+      }
+    }
+
+    if (!savedToCloud) {
+      state.surveyResponses.unshift({ id: String(nowMs), ...entry });
+      saveCurrentState();
+      renderAnalytics();
+    }
+
+    form.reset();
+    document.getElementById('survey-step-form')?.classList.add('hidden');
+    document.getElementById('survey-step-thanks')?.classList.remove('hidden');
+    showToast(savedToCloud ? '已即時同步至雲端回饋分析' : '已匯入至「回饋分析」數據頁');
+  };
+
+  window.resetSurveyFlow = function () {
+    playClickSound();
+    document.getElementById('survey-step-thanks')?.classList.add('hidden');
+    document.getElementById('survey-step-declined')?.classList.add('hidden');
+    document.getElementById('survey-step-form')?.classList.add('hidden');
+    document.getElementById('survey-step-consent')?.classList.remove('hidden');
+  };
+
+  // ==========================================
+  // 9. 模態框與網站微後台抽屜
   // ==========================================
   window.openPreorderModal = function () {
     playClickSound();
-    const modal = document.getElementById('preorder-modal');
-    if (modal) {
-      modal.classList.remove('hidden');
-      setTimeout(() => {
-        const input = document.getElementById('lead-name');
-        if (input) input.focus();
-      }, 50);
-    }
+    document.getElementById('preorder-modal')?.classList.remove('hidden');
   };
 
   window.closePreorderModal = function () {
     playClickSound();
-    const modal = document.getElementById('preorder-modal');
-    if (modal) modal.classList.add('hidden');
+    document.getElementById('preorder-modal')?.classList.add('hidden');
   };
 
-  window.handleLeadSubmit = function (e) {
+  window.submitPreorder = function (e) {
     e.preventDefault();
-    playClickSound();
-    const name = document.getElementById('lead-name')?.value.trim();
-    const contact = document.getElementById('lead-contact')?.value.trim();
-
-    if (!name || !contact) return;
-
-    closePreorderModal();
-    showToast(`感謝支持！我們會寄送產品體驗手冊給 ${name}`);
-    if (document.getElementById('lead-form')) {
-      document.getElementById('lead-form').reset();
-    }
+    playEinkSound();
+    window.closePreorderModal();
+    showToast('已收到體驗預約申請');
+    e.target.reset();
   };
 
   window.requestAdminAccess = function () {
@@ -776,8 +1122,7 @@
 
   window.closeAdminAuthModal = function () {
     playClickSound();
-    const modal = document.getElementById('admin-auth-modal');
-    if (modal) modal.classList.add('hidden');
+    document.getElementById('admin-auth-modal')?.classList.add('hidden');
   };
 
   window.submitAdminAuth = function (e) {
@@ -785,10 +1130,10 @@
     const input = document.getElementById('admin-password-input');
     if (input && input.value.trim() === '1314') {
       playClickSound();
-      closeAdminAuthModal();
-      openAdminDrawer();
+      window.closeAdminAuthModal();
+      window.openAdminDrawer();
     } else {
-      alert('密碼錯誤，請重新輸入');
+      showToast('密碼錯誤，請重新輸入');
       if (input) {
         input.value = '';
         input.focus();
@@ -797,7 +1142,6 @@
   };
 
   window.openAdminDrawer = function () {
-    playClickSound();
     const drawer = document.getElementById('admin-drawer');
     const backdrop = document.getElementById('admin-backdrop');
     if (drawer && backdrop) {
@@ -808,50 +1152,155 @@
       const annInput = document.getElementById('cms-announcement-input');
       if (tagInput) tagInput.value = state.cms.tag || '';
       if (annInput) annInput.value = state.cms.announcement || '';
+
+      draftTeamBlocks = (state.teamBlocks && state.teamBlocks.length > 0)
+        ? JSON.parse(JSON.stringify(state.teamBlocks))
+        : [{ id: Date.now(), title: '', content: '' }];
+      renderAdminTeamEditor();
+      renderAdminSurveyList();
     }
+  };
+
+  function renderAdminSurveyList() {
+    const listEl = document.getElementById('admin-survey-list');
+    const countEl = document.getElementById('admin-survey-count');
+    const responses = state.surveyResponses || [];
+
+    if (countEl) countEl.textContent = `共 ${responses.length} 筆`;
+    if (!listEl) return;
+
+    if (responses.length === 0) {
+      listEl.innerHTML = `<div class="py-4 text-center text-xs text-stone-400 border border-dashed border-stone-200 rounded-xl">目前尚無表單回覆</div>`;
+      return;
+    }
+
+    listEl.innerHTML = responses.map((item, idx) => `
+      <div class="p-3 rounded-xl border border-stone-200 bg-stone-50 flex items-start justify-between gap-2 text-xs">
+        <div class="space-y-1 min-w-0">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="font-mono text-stone-400">#${responses.length - idx}</span>
+            <span class="font-medium text-stone-900">${escapeHtml(item.living)}</span>
+            <span class="text-stone-600">${escapeHtml(item.age)}</span>
+            <span class="text-stone-600">${escapeHtml(item.gender)}</span>
+            <span class="font-mono text-stone-400">${escapeHtml(item.timestamp)}</span>
+          </div>
+          ${item.comment ? `<p class="text-stone-600 break-words">${escapeHtml(item.comment)}</p>` : ''}
+        </div>
+        <button type="button" onclick="deleteSingleSurveyResponse('${escapeHtml(String(item.id))}')" class="shrink-0 px-2 py-1 rounded-md border border-stone-200 bg-white text-stone-500 hover:text-[#D93829] hover:border-[#D93829] transition-colors" title="刪除此筆回饋">
+          刪除 ✕
+        </button>
+      </div>
+    `).join('');
+  }
+
+  window.deleteSingleSurveyResponse = async function (docId) {
+    playClickSound();
+    let deletedCloud = false;
+    if (db && docId) {
+      try {
+        await db.collection('survey_responses').doc(String(docId)).delete();
+        deletedCloud = true;
+      } catch (err) {
+        console.warn('Cloud single survey delete failed:', err);
+      }
+    }
+    state.surveyResponses = (state.surveyResponses || []).filter(r => String(r.id) !== String(docId));
+    saveCurrentState();
+    renderAnalytics();
+    renderAdminSurveyList();
+    showToast(deletedCloud ? '已從 Firebase 雲端刪除此筆回覆' : '已刪除此筆表單回覆');
   };
 
   window.closeAdminDrawer = function () {
     playClickSound();
-    const drawer = document.getElementById('admin-drawer');
-    const backdrop = document.getElementById('admin-backdrop');
-    if (drawer) drawer.classList.add('translate-x-full');
-    if (backdrop) backdrop.classList.add('hidden');
+    document.getElementById('admin-drawer')?.classList.add('translate-x-full');
+    document.getElementById('admin-backdrop')?.classList.add('hidden');
   };
 
-  window.saveCmsConfig = function (e) {
+  window.saveCmsConfig = async function (e) {
     if (e) e.preventDefault();
-    playClickSound();
+    playEinkSound();
+
     const tagInput = document.getElementById('cms-tag-input');
     const annInput = document.getElementById('cms-announcement-input');
-
     state.cms.tag = tagInput ? tagInput.value.trim() : '';
     state.cms.announcement = annInput ? annInput.value.trim() : '';
+    state.teamBlocks = draftTeamBlocks
+      .map(b => ({ id: b.id, title: (b.title || '').trim(), content: (b.content || '').trim() }))
+      .filter(b => b.title || b.content);
 
     saveCurrentState();
     renderCmsView();
-    closeAdminDrawer();
-    showToast('設定已即時生效！');
+    renderTeamPage();
+
+    let syncedCloud = false;
+    if (db) {
+      try {
+        await db.collection('site_config').doc('main').set({
+          cms: state.cms,
+          teamBlocks: state.teamBlocks,
+          updatedAtMs: Date.now()
+        });
+        syncedCloud = true;
+      } catch (err) {
+        console.warn('Cloud CMS save failed:', err);
+      }
+    }
+
+    window.closeAdminDrawer();
+    showToast(syncedCloud ? '已同步儲存至 Firebase 雲端（全體訪客即時生效）' : '網站微後台與團隊內容已儲存');
   };
 
-  window.clearAllCmsFields = function () {
+  window.clearSurveyAnalyticsData = async function () {
     playClickSound();
+    if (db) {
+      try {
+        const snap = await db.collection('survey_responses').get();
+        const batch = db.batch();
+        snap.forEach((doc) => batch.delete(doc.ref));
+        await batch.commit();
+      } catch (err) {
+        console.warn('Cloud survey clear failed:', err);
+      }
+    }
+    state.surveyResponses = [];
+    saveCurrentState();
+    renderAnalytics();
+    renderAdminSurveyList();
+    showToast('已清空所有表單回饋數據');
+  };
+
+  window.clearAllCmsFields = async function () {
+    playClickSound();
+    state.cms = { tag: '', announcement: '' };
+    state.teamBlocks = [];
+    draftTeamBlocks = [{ id: Date.now(), title: '', content: '' }];
+    saveCurrentState();
+    renderCmsView();
+    renderTeamPage();
+    renderAdminTeamEditor();
     const tagInput = document.getElementById('cms-tag-input');
     const annInput = document.getElementById('cms-announcement-input');
-
     if (tagInput) tagInput.value = '';
     if (annInput) annInput.value = '';
 
-    state.cms = { tag: '', announcement: '' };
-    saveCurrentState();
-    renderCmsView();
-    showToast('已清空所有文字欄位（留空不顯示）');
+    if (db) {
+      try {
+        await db.collection('site_config').doc('main').set({
+          cms: state.cms,
+          teamBlocks: [],
+          updatedAtMs: Date.now()
+        });
+      } catch (err) {
+        console.warn('Cloud CMS clear failed:', err);
+      }
+    }
+    showToast('已清空微後台所有文字欄位');
   };
 
   function renderCmsView() {
     const navTag = document.getElementById('nav-badge-text');
     const annEl = document.getElementById('view-announcement');
-
     if (navTag) {
       if (state.cms.tag && state.cms.tag.trim()) {
         navTag.textContent = state.cms.tag.trim();
@@ -861,7 +1310,6 @@
         navTag.classList.add('hidden');
       }
     }
-
     if (annEl) {
       if (state.cms.announcement && state.cms.announcement.trim()) {
         annEl.textContent = state.cms.announcement.trim();
@@ -874,51 +1322,113 @@
   }
 
   // ==========================================
-  // 9. 滾動進場與動態時鐘
+  // 10. 圓形線條自訂鼠標引擎 (GPU Scale + 自適應亮暗)
   // ==========================================
-  function initScrollReveal() {
-    if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      document.querySelectorAll('.reveal-init').forEach(el => el.classList.add('is-revealed'));
-      return;
+  function initCustomCursor() {
+    const ring = document.getElementById('custom-cursor-ring');
+    const dot = document.getElementById('custom-cursor-dot');
+    if (!ring || !dot) return;
+    if (window.matchMedia('(hover: none) or (pointer: coarse)').matches) return;
+
+    let mouseX = -100, mouseY = -100, ringX = -100, ringY = -100, ringScale = 1, isVisible = false;
+
+    function checkIsDark(el) {
+      if (!el) return false;
+      const epdScreen = el.closest && el.closest('.epd-screen');
+      if (epdScreen) return epdScreen.classList.contains('epd-night');
+      const epdSwitch = el.closest && el.closest('.epd-theme-switch');
+      if (epdSwitch) return epdSwitch.classList.contains('is-epd-night');
+      if (el.closest && el.closest('.epd-frame, .bg-stone-900, .bg-stone-950, .bg-black, .bg-stone-800, #toast-box')) {
+        return true;
+      }
+      if (document.documentElement.classList.contains('night-ambient')) {
+        if (el.closest && el.closest('button.bg-stone-900, a.bg-stone-900')) return false;
+        return true;
+      }
+      return false;
     }
 
-    document.documentElement.classList.add('js-ready');
+    window.addEventListener('pointermove', (e) => {
+      mouseX = e.clientX;
+      mouseY = e.clientY;
+      dot.style.transform = `translate3d(${mouseX}px, ${mouseY}px, 0) translate(-50%, -50%)`;
 
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-revealed');
-          observer.unobserve(entry.target);
-        }
-      });
-    }, {
-      threshold: 0.1,
-      rootMargin: '0px 0px -20px 0px'
+      const isDark = checkIsDark(e.target);
+      ring.classList.toggle('is-light-mode', isDark);
+      dot.classList.toggle('is-light-mode', isDark);
+
+      if (!isVisible) {
+        isVisible = true;
+        ring.classList.add('is-visible');
+        dot.classList.add('is-visible');
+        ringX = mouseX;
+        ringY = mouseY;
+      }
+    }, { passive: true });
+
+    document.addEventListener('mouseleave', () => {
+      ring.classList.remove('is-visible');
+      dot.classList.remove('is-visible');
+      isVisible = false;
     });
 
-    document.querySelectorAll('.reveal-init').forEach(el => observer.observe(el));
+    const INTERACTIVE_SELECTOR = 'a, button, input, textarea, select, label.survey-option-card, [role="button"], .tactile-btn';
+
+    document.addEventListener('pointerover', (e) => {
+      if (e.target && e.target.closest(INTERACTIVE_SELECTOR)) {
+        ring.classList.add('is-hovering');
+        dot.classList.add('is-hovering');
+      }
+    }, { passive: true });
+
+    document.addEventListener('pointerout', (e) => {
+      if (e.target && e.target.closest(INTERACTIVE_SELECTOR)) {
+        const related = e.relatedTarget ? e.relatedTarget.closest(INTERACTIVE_SELECTOR) : null;
+        if (!related) {
+          ring.classList.remove('is-hovering');
+          dot.classList.remove('is-hovering');
+        }
+      }
+    }, { passive: true });
+
+    window.addEventListener('pointerdown', () => ring.classList.add('is-clicking'), { passive: true });
+    window.addEventListener('pointerup', () => ring.classList.remove('is-clicking'), { passive: true });
+
+    function renderCursor() {
+      if (isVisible) {
+        ringX += (mouseX - ringX) * 0.22;
+        ringY += (mouseY - ringY) * 0.22;
+        const targetScale = ring.classList.contains('is-clicking') ? 0.88 : (ring.classList.contains('is-hovering') ? 1.56 : 1);
+        ringScale += (targetScale - ringScale) * 0.2;
+        ring.style.transform = `translate3d(${ringX.toFixed(2)}px, ${ringY.toFixed(2)}px, 0) translate(-50%, -50%) scale(${ringScale.toFixed(3)})`;
+      }
+      requestAnimationFrame(renderCursor);
+    }
+    requestAnimationFrame(renderCursor);
   }
 
+  // ==========================================
+  // 11. 工具函式與初始化
+  // ==========================================
   function updateLiveClock() {
-    const now = new Date();
-    const timeStr = now.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
-    const heroClock = document.getElementById('hero-clock');
-    const simClock = document.getElementById('sim-clock');
-    const notesClock = document.getElementById('notes-clock');
-    if (heroClock) heroClock.textContent = timeStr;
-    if (simClock) simClock.textContent = timeStr;
-    if (notesClock) notesClock.textContent = timeStr;
+    const timeStr = new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
+    ['hero-clock', 'sim-clock', 'notes-clock', 'draw-clock'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = timeStr;
+    });
   }
 
+  let toastTimer = null;
   function showToast(msg) {
     const toast = document.getElementById('toast-box');
     const msgEl = document.getElementById('toast-msg');
     if (toast && msgEl) {
       msgEl.textContent = msg;
       toast.classList.remove('translate-y-16', 'opacity-0');
-      setTimeout(() => {
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
         toast.classList.add('translate-y-16', 'opacity-0');
-      }, 2600);
+      }, 2500);
     }
   }
 
@@ -933,21 +1443,27 @@
 
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      closePreorderModal();
-      closeAdminAuthModal();
-      closeAdminDrawer();
+      window.closePreorderModal();
+      window.closeAdminAuthModal();
+      window.closeAdminDrawer();
     }
   });
+
+  window.addEventListener('hashchange', handleHashChange);
 
   document.addEventListener('DOMContentLoaded', () => {
     loadSavedState();
     initCustomCursor();
+    initDrawCanvas();
     renderSimulatorDisplay();
     renderNotes();
     renderCmsView();
-    initScrollReveal();
+    renderAnalytics();
+    renderTeamPage();
     updateLiveClock();
     setInterval(updateLiveClock, 1000);
+    handleHashChange();
+    initFirebaseCloud();
     if (window.lucide) window.lucide.createIcons();
   });
 

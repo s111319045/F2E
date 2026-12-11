@@ -4,16 +4,19 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Synk.paper 專為合租生活打造的低功耗電子紙狀態同步板，不發光、免牽線，無聲化解日常摩擦。" />
-  <title id="site-title-tag">Synk.paper · 居家共居電子紙狀態同步板</title>
-  
+  <title>Synk.paper · 居家共居電子紙狀態同步板</title>
+
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts (3 purposeful families: Editorial Serif + Japanese Minimal Gothic + Mono) -->
+  <!-- Google Fonts (3 purposeful families, 100% Traditional Chinese coverage) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400&family=Noto+Serif+TC:wght@400;500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;700&display=swap" rel="stylesheet">
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Firebase SDK (App + Firestore Compat) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
   <script>
     tailwind.config = {
@@ -21,22 +24,8 @@
         extend: {
           fontFamily: {
             serif: ['Newsreader', 'Noto Serif TC', 'Georgia', 'serif'],
-            sans: ['Zen Kaku Gothic New', 'sans-serif'],
-            mono: ['JetBrains Mono', 'Zen Kaku Gothic New', 'monospace'],
-          },
-          colors: {
-            paper: {
-              50: '#FBFBF9',
-              100: '#F6F5F0',
-              200: '#EEECE6',
-              border: '#E2DFD7'
-            },
-            ink: {
-              primary: '#191816',
-              secondary: '#4A4742',
-              muted: '#7A766F',
-              accent: '#D93829'
-            }
+            sans: ['Plus Jakarta Sans', 'Noto Sans TC', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Noto Sans TC', 'monospace'],
           }
         }
       }
@@ -45,680 +34,952 @@
 
   <link rel="stylesheet" href="style.css" />
 </head>
-<body class="selection:bg-[#D93829] selection:text-white pt-16">
+<body class="antialiased selection:bg-[#D93829] selection:text-white">
 
-  <!-- 圓形線條自訂鼠標 (Circular Outline Cursor) -->
+  <!-- 自訂圓形線條鼠標 -->
   <div id="custom-cursor-ring" class="cursor-ring" aria-hidden="true"></div>
   <div id="custom-cursor-dot" class="cursor-dot" aria-hidden="true"></div>
 
-  <!-- 1. 頂部導航列 (Quiet Chrome with Ambient & Sound Controls) -->
-  <header class="fixed top-0 left-0 right-0 w-full z-40 bg-[#F6F5F0]/90 backdrop-blur-md border-b border-[#E2DFD7] transition-colors duration-400">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-      
-      <!-- 品牌標識 -->
-      <a href="#hero" class="flex items-center gap-2.5 group">
+  <!-- 1. 頂部導航列 (5 大分頁切換 + 音效與環境光控制) -->
+  <header class="sticky top-0 z-40 bg-[#F6F5F0]/90 backdrop-blur-md border-b border-[#E2DFD7] transition-colors duration-300">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+
+      <!-- 品牌字標 -->
+      <a href="#home" onclick="switchPage('home'); return false;" class="flex items-center gap-2 group shrink-0" aria-label="Synk.paper 回到主頁">
         <span class="w-7 h-7 rounded-lg bg-stone-900 text-white font-mono font-bold flex items-center justify-center text-sm shadow-xs group-hover:scale-105 transition-transform">
           s.
         </span>
-        <span class="font-bold text-base tracking-tight text-stone-900">
+        <span class="font-bold tracking-tight text-stone-900 text-base">
           Synk<span class="text-stone-400 font-normal">.paper</span>
         </span>
         <span id="nav-badge-text" class="hidden text-xs font-medium px-2 py-0.5 rounded-full bg-stone-200 text-stone-700 border border-stone-300 ml-1"></span>
       </a>
 
-      <!-- 導航選單 -->
-      <nav class="hidden sm:flex items-center gap-6 text-sm font-medium text-stone-600">
-        <a href="#hero" class="hover:text-stone-900 transition-colors">理念</a>
-        <a href="#scenarios" class="hover:text-stone-900 transition-colors">場景</a>
-        <a href="#simulator" class="hover:text-stone-900 transition-colors">線上模擬器</a>
-        <a href="#notes" class="hover:text-stone-900 transition-colors">便條備忘</a>
-        <a href="#tech" class="hover:text-stone-900 transition-colors">技術規格</a>
+      <!-- 桌機五分頁選單 -->
+      <nav aria-label="主導航" class="hidden md:flex items-center gap-7 text-sm">
+        <a href="#home" data-page-link="home" onclick="switchPage('home'); return false;" class="nav-tab is-active">主頁</a>
+        <a href="#interactive" data-page-link="interactive" onclick="switchPage('interactive'); return false;" class="nav-tab">互動</a>
+        <a href="#analytics" data-page-link="analytics" onclick="switchPage('analytics'); return false;" class="nav-tab">回饋分析</a>
+        <a href="#team" data-page-link="team" onclick="switchPage('team'); return false;" class="nav-tab">團隊介紹</a>
+        <a href="#survey" data-page-link="survey" onclick="switchPage('survey'); return false;" class="nav-tab">表單</a>
       </nav>
 
-      <!-- 右側功能切換與行動按鈕 -->
-      <div class="flex items-center gap-2 sm:gap-3">
-        
-        <!-- 實體微音效開關 (Sound Toggle) -->
-        <button id="sound-toggle-btn" type="button" onclick="toggleSound()" class="tactile-btn p-2 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 transition" title="實體微音效開關（撕紙聲、水墨微響）">
+      <!-- 右側工具鈕 -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="sound-toggle-btn" type="button" onclick="toggleSound()" class="tactile-btn p-2 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 text-stone-700" title="實體微音效開關">
           <i id="sound-icon" data-lucide="volume-x" class="w-4 h-4"></i>
         </button>
 
-        <!-- 關燈 / 房間環境光切換 (Day / Night Ambient Toggle) -->
-        <button id="ambient-toggle-btn" type="button" onclick="toggleAmbientLight()" class="tactile-btn p-2 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 transition" title="房間環境光切換（白天 / 深夜走廊）">
+        <button id="ambient-toggle-btn" type="button" onclick="toggleAmbientLight()" class="tactile-btn p-2 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 text-stone-700" title="網頁環境光切換">
           <i id="ambient-icon" data-lucide="moon" class="w-4 h-4"></i>
         </button>
 
-        <!-- 預約體驗 -->
-        <button type="button" onclick="openPreorderModal()" class="tactile-btn px-4 py-2 rounded-lg bg-stone-900 hover:bg-stone-800 text-white font-medium text-xs sm:text-sm shadow-xs">
+        <button type="button" onclick="openPreorderModal()" class="tactile-btn px-3.5 sm:px-4 py-2 rounded-lg bg-stone-900 hover:bg-stone-800 text-white font-medium text-xs sm:text-sm shadow-xs">
           預約體驗
         </button>
       </div>
-
     </div>
+
+    <!-- 手機版水平分頁列 -->
+    <nav aria-label="行動版分頁導航" class="md:hidden border-t border-[#E2DFD7] px-4 py-2 flex items-center gap-1.5 overflow-x-auto">
+      <a href="#home" data-page-link="home" onclick="switchPage('home'); return false;" class="mobile-nav-tab is-active">主頁</a>
+      <a href="#interactive" data-page-link="interactive" onclick="switchPage('interactive'); return false;" class="mobile-nav-tab">互動</a>
+      <a href="#analytics" data-page-link="analytics" onclick="switchPage('analytics'); return false;" class="mobile-nav-tab">回饋分析</a>
+      <a href="#team" data-page-link="team" onclick="switchPage('team'); return false;" class="mobile-nav-tab">團隊介紹</a>
+      <a href="#survey" data-page-link="survey" onclick="switchPage('survey'); return false;" class="mobile-nav-tab">表單</a>
+    </nav>
   </header>
 
-  <!-- 主內容容器 -->
-  <main id="main-content">
+  <main id="main-content" class="min-h-[calc(100dvh-14rem)]">
 
-    <!-- 2. Hero 區塊：核心理念與實體電子紙看板 (One Bright Element & 3-View Hardware Switcher) -->
-    <section id="hero" class="min-h-[calc(100dvh-4rem)] flex items-center justify-center py-12 sm:py-16 px-4 sm:px-6 max-w-6xl mx-auto">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center w-full">
+    <!-- ====================================================== -->
+    <!-- 分頁 1：主頁 (產品介紹與規格介紹)                          -->
+    <!-- ====================================================== -->
+    <div id="page-home" class="page-view is-active">
 
-        <!-- 左欄：主標、副標、行動按鈕 (Reveal Left) -->
-        <div class="lg:col-span-6 space-y-6 text-left reveal-init">
+      <!-- Hero 區塊 -->
+      <section id="hero" class="min-h-[calc(100dvh-4rem)] flex items-center justify-center py-12 sm:py-16 px-4 sm:px-6 max-w-6xl mx-auto">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center w-full">
 
-          <h1 class="text-3xl sm:text-4xl lg:text-5xl font-bold text-stone-900 tracking-tight leading-tight">
-            無聲的默契，<br />剛剛好的距離。
-          </h1>
+          <div class="lg:col-span-6 space-y-6 text-left">
+            <h1 class="text-3xl sm:text-4xl lg:text-5xl font-bold text-stone-900 tracking-tight leading-tight">
+              無聲的默契，<br />剛剛好的距離。
+            </h1>
 
-          <p class="text-base sm:text-lg text-stone-600 leading-relaxed max-w-lg">
-            專為合租生活打造的低功耗電子紙看板。不發光、免牽線，無聲化解室友間所有的日常尷尬與摩擦。
-          </p>
+            <p class="text-base sm:text-lg text-stone-600 leading-relaxed max-w-lg">
+              專為合租生活打造的低功耗電子紙看板。不發光、免牽線，無聲化解室友間所有的日常尷尬與摩擦。
+            </p>
 
-          <!-- 3 大核心事實標籤 -->
-          <div class="flex flex-wrap items-center gap-2 pt-1 text-xs font-medium text-stone-700">
-            <span class="px-3 py-1.5 rounded-lg bg-white border border-[#E2DFD7] flex items-center gap-1.5 shadow-2xs">
-              <i data-lucide="eye-off" class="w-3.5 h-3.5 text-stone-500"></i> 漫反射無藍光
-            </span>
-            <span class="px-3 py-1.5 rounded-lg bg-white border border-[#E2DFD7] flex items-center gap-1.5 shadow-2xs">
-              <i data-lucide="battery-charging" class="w-3.5 h-3.5 text-stone-500"></i> 180 天超長續航
-            </span>
-            <span class="px-3 py-1.5 rounded-lg bg-white border border-[#E2DFD7] flex items-center gap-1.5 shadow-2xs">
-              <i data-lucide="magnet" class="w-3.5 h-3.5 text-stone-500"></i> 磁吸免牽線安裝
-            </span>
-          </div>
-
-          <!-- 行動呼籲按鈕組 -->
-          <div class="pt-2 flex flex-wrap items-center gap-3">
-            <button type="button" onclick="openPreorderModal()" class="tactile-btn px-6 py-3.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-medium text-sm shadow-sm hover:shadow flex items-center gap-2">
-              <span>預約產品體驗</span>
-              <i data-lucide="arrow-right" class="w-4 h-4"></i>
-            </button>
-            <a href="#simulator" class="tactile-btn px-5 py-3.5 rounded-xl bg-white hover:bg-stone-50 border border-[#E2DFD7] text-stone-700 font-medium text-sm flex items-center gap-2">
-              <span>線上體驗模擬器</span>
-              <i data-lucide="arrow-down" class="w-4 h-4 text-stone-400"></i>
-            </a>
-          </div>
-
-        </div>
-
-        <!-- 右欄：實體 7.5" 看板與 3 視角切換器 (Hero One Bright Element - 3 Views Switcher) -->
-        <div class="lg:col-span-6 flex flex-col items-center justify-center reveal-init delay-1">
-          <div class="w-full max-w-[480px]">
-            
-            <!-- 硬體視角切換器分段控制器 (正面 / 側面 12mm / 背面磁吸) -->
-            <div class="flex items-center justify-center gap-1.5 p-1 rounded-xl bg-stone-200/80 border border-stone-300 w-fit mx-auto mb-3 shadow-inner">
-              <button type="button" onclick="switchHardwareView('front')" data-hw-view="front" class="hw-view-btn tactile-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-stone-900 text-white shadow-xs">
-                <i data-lucide="monitor" class="w-3.5 h-3.5 mr-1 inline"></i> 正面 7.5"
-              </button>
-              <button type="button" onclick="switchHardwareView('side')" data-hw-view="side" class="hw-view-btn tactile-btn px-3 py-1.5 rounded-lg text-xs font-medium text-stone-700 hover:text-stone-900">
-                <i data-lucide="columns-2" class="w-3.5 h-3.5 mr-1 inline"></i> 側面 12mm
-              </button>
-              <button type="button" onclick="switchHardwareView('back')" data-hw-view="back" class="hw-view-btn tactile-btn px-3 py-1.5 rounded-lg text-xs font-medium text-stone-700 hover:text-stone-900">
-                <i data-lucide="magnet" class="w-3.5 h-3.5 mr-1 inline"></i> 背面磁吸
-              </button>
-            </div>
-
-            <!-- 硬體外框 -->
-            <div class="epd-frame p-4 sm:p-5 relative overflow-hidden flex flex-col justify-between">
-              
-              <!-- 頂部微型指示燈 -->
-              <div class="flex items-center justify-between px-2 pb-3 text-stone-500 text-xs font-mono border-b border-stone-800">
-                <span class="flex items-center gap-1.5">
-                  <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-                  <span>SYNCED · 7.5" DISPLAY</span>
-                </span>
-                <span class="text-xs text-stone-400">ESP32 LOW POWER</span>
-              </div>
-
-              <!-- 視角 1：正面 7.5 吋雙色水墨屏 (Front View Panel) -->
-              <div id="hw-panel-front" class="hw-view-panel hw-active flex-col justify-between my-2">
-                <div id="hero-eink-panel" class="epd-screen rounded-2xl p-6 text-stone-900 flex flex-col justify-between select-none">
-                  
-                  <div class="flex items-center justify-between border-b border-stone-300 pb-3 text-xs">
-                    <span class="font-bold flex items-center gap-1.5 text-stone-800">
-                      <i data-lucide="door-closed" class="w-4 h-4"></i> 房門 A
-                    </span>
-                    <div class="flex items-center gap-3">
-                      <span id="hero-clock" class="font-mono font-bold">15:42</span>
-                      <span class="px-1.5 py-0.5 rounded border border-stone-400 text-xs">94%</span>
-                    </div>
-                  </div>
-
-                  <div class="py-5 space-y-2">
-                    <span id="hero-status-badge" class="inline-block px-2.5 py-1 rounded bg-[#D93829] text-white font-mono text-xs font-bold shadow-2xs">
-                      DO NOT DISTURB
-                    </span>
-                    <h2 id="hero-status-title" class="text-2xl sm:text-3xl font-bold tracking-tight text-stone-900">
-                      線上專案研討中
-                    </h2>
-                    <p id="hero-status-desc" class="text-xs sm:text-sm text-stone-600">
-                      預計 17:30 結束，路過請放輕腳步
-                    </p>
-                  </div>
-
-                  <div class="pt-2 border-t border-stone-300">
-                    <div class="flex items-center justify-between text-xs text-stone-600 mb-1.5">
-                      <span>社交電量 (Social Battery)</span>
-                      <span id="hero-battery-text" class="font-mono font-bold text-[#D93829]">20%</span>
-                    </div>
-                    <div class="w-full h-2 bg-stone-300 rounded-full overflow-hidden">
-                      <div id="hero-battery-bar" class="h-full bg-[#D93829] rounded-full" style="width: 20%;"></div>
-                    </div>
-                  </div>
-
-                </div>
-              </div>
-
-              <!-- 視角 2：側面 12mm 極薄金屬機身剖面 (Side Profile View Panel) -->
-              <div id="hw-panel-side" class="hw-view-panel hw-hidden flex-col justify-center items-center py-5 my-2 bg-stone-900/60 rounded-2xl border border-stone-800/80 text-stone-300 space-y-4">
-                <div class="w-full max-w-[320px] flex items-center justify-between px-4">
-                  <div class="text-left space-y-1">
-                    <span class="text-xs font-mono text-emerald-400">● 實體微動按鈕</span>
-                    <div class="text-xs font-medium text-white">頂部實體手感開關</div>
-                  </div>
-                  <div class="w-12 h-3 border-t-2 border-r-2 border-emerald-400/60"></div>
-                </div>
-
-                <!-- 側面 12mm 模擬輪廓 -->
-                <div class="relative w-14 h-48 rounded-xl bg-gradient-to-r from-stone-700 via-stone-800 to-stone-900 border-2 border-stone-500 shadow-2xl flex flex-col justify-between items-center py-4">
-                  <div class="w-6 h-2 rounded bg-stone-400 border border-stone-300 shadow-xs" title="實體微動按鍵"></div>
-                  <div class="text-xs font-mono text-stone-400 -rotate-90 whitespace-nowrap">
-                    12mm SLIM
-                  </div>
-                  <div class="w-5 h-1.5 rounded-full bg-stone-950 border border-stone-700" title="Type-C 應急接口"></div>
-                </div>
-
-                <div class="w-full max-w-[320px] flex items-center justify-between px-4">
-                  <div class="w-12 h-3 border-b-2 border-l-2 border-[#D93829]/60"></div>
-                  <div class="text-right space-y-1">
-                    <span class="text-xs font-mono text-[#D93829]">● Type-C 應急快充</span>
-                    <div class="text-xs font-medium text-white">半年僅需充電一次</div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- 視角 3：背面釹鐵硼強磁吸附結構 (Back Magnetic Anatomy Panel) -->
-              <div id="hw-panel-back" class="hw-view-panel hw-hidden flex-col justify-between py-5 px-6 my-2 bg-stone-900/80 rounded-2xl border border-stone-800 text-stone-300">
-                <div class="flex items-center justify-between pb-3 border-b border-stone-800 font-mono text-xs text-stone-400">
-                  <span>BACK ANATOMY · 免打孔安裝</span>
-                  <span class="text-emerald-400">4× N52 MAGNETS</span>
-                </div>
-
-                <div class="grid grid-cols-2 gap-4 py-3">
-                  <div class="p-3 rounded-xl bg-stone-800/80 border border-stone-700/80 space-y-1.5 text-center">
-                    <div class="w-8 h-8 rounded-full bg-stone-700 mx-auto flex items-center justify-center text-emerald-400">
-                      <i data-lucide="magnet" class="w-4 h-4"></i>
-                    </div>
-                    <div class="font-bold text-xs text-white">釹鐵硼強磁</div>
-                    <p class="text-xs text-stone-400">鐵門直接秒吸附，抗震不位移</p>
-                  </div>
-
-                  <div class="p-3 rounded-xl bg-stone-800/80 border border-stone-700/80 space-y-1.5 text-center">
-                    <div class="w-8 h-8 rounded-full bg-stone-700 mx-auto flex items-center justify-center text-amber-400">
-                      <i data-lucide="shield" class="w-4 h-4"></i>
-                    </div>
-                    <div class="font-bold text-xs text-white">無痕矽膠緩衝</div>
-                    <p class="text-xs text-stone-400">保護門漆防刮傷，退租 0 痕跡</p>
-                  </div>
-                </div>
-
-                <div class="p-2.5 rounded-lg bg-stone-950/60 border border-stone-800 text-xs text-stone-400 text-center font-mono">
-                  木門租屋族專用：頂部附帶編織繩掛孔，可直接掛於門把
-                </div>
-              </div>
-
-              <!-- 底部視角文字說明動態更新 -->
-              <div id="hw-view-desc" class="pt-3 px-2 text-center text-xs text-stone-400 border-t border-stone-800">
-                正面視角 · 7.5" 雙色電子紙 · 微膠囊雙穩態顯示 · 靜態 0 瓦耗電
-              </div>
-
-            </div>
-
-            <!-- 正面專屬快速情境微切換 -->
-            <div id="hero-preset-chips" class="mt-4 flex items-center justify-center gap-2 flex-wrap">
-              <span class="text-xs font-mono text-stone-400 mr-1">切換看板：</span>
-              <button type="button" onclick="switchHeroPreset('focus')" data-hero-preset="focus" class="hero-chip tactile-btn px-2.5 py-1 rounded-md text-xs font-medium bg-stone-900 text-white shadow-2xs">
-                專注研討
-              </button>
-              <button type="button" onclick="switchHeroPreset('recharge')" data-hero-preset="recharge" class="hero-chip tactile-btn px-2.5 py-1 rounded-md text-xs font-medium bg-white text-stone-700 hover:bg-stone-50 border border-stone-200">
-                社交充電
-              </button>
-              <button type="button" onclick="switchHeroPreset('away')" data-hero-preset="away" class="hero-chip tactile-btn px-2.5 py-1 rounded-md text-xs font-medium bg-white text-stone-700 hover:bg-stone-50 border border-stone-200">
-                出門自習
-              </button>
-              <button type="button" onclick="switchHeroPreset('party')" data-hero-preset="party" class="hero-chip tactile-btn px-2.5 py-1 rounded-md text-xs font-medium bg-white text-stone-700 hover:bg-stone-50 border border-stone-200">
-                煮晚餐中
-              </button>
-            </div>
-
-          </div>
-        </div>
-
-      </div>
-    </section>
-
-    <!-- 3. 三大合租生活場景 (Three Living Scenarios with Interactive Previews) -->
-    <section id="scenarios" class="py-16 sm:py-20 border-t border-[#E2DFD7] bg-[#EEECE6]/40 transition-colors duration-400">
-      <div class="max-w-6xl mx-auto px-4 sm:px-6 space-y-10">
-        
-        <div class="max-w-2xl text-left reveal-init">
-          <h2 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 tracking-tight leading-snug">
-            把生活瑣事透明化，留給彼此自在呼吸的空間
-          </h2>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-          
-          <!-- 場景 1：房門隱私 -->
-          <article class="paper-card p-7 sm:p-8 flex flex-col justify-between space-y-6 reveal-init delay-1">
-            <div class="space-y-3">
-              <div class="flex items-center justify-between text-stone-500">
-                <i data-lucide="shield" class="w-5 h-5 text-stone-800"></i>
-                <span class="font-mono text-xs text-stone-400">01</span>
-              </div>
-              <h3 class="text-xl font-bold text-stone-900">房門掛牌：隱私與社交電量</h3>
-              <p class="text-sm sm:text-base text-stone-600 leading-relaxed">
-                結束整天工作回家，想安靜休息卻不好意思回絕室友。門牌即時同步狀態，看一眼燈號心領神會，不必敲門探頭。
-              </p>
-            </div>
-            <div class="pt-4 border-t border-stone-100 flex items-center justify-between text-xs text-stone-500">
-              <span>門外專注勿擾</span>
-              <button type="button" onclick="previewScenarioInSim('focus')" class="tactile-btn text-stone-700 hover:text-[#D93829] font-medium flex items-center gap-1">
-                <span>體驗此情境</span>
-                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-              </button>
-            </div>
-          </article>
-
-          <!-- 場景 2：公用物資與冰箱留言 -->
-          <article class="paper-card p-7 sm:p-8 flex flex-col justify-between space-y-6 reveal-init delay-2">
-            <div class="space-y-3">
-              <div class="flex items-center justify-between text-stone-500">
-                <i data-lucide="shopping-bag" class="w-5 h-5 text-stone-800"></i>
-                <span class="font-mono text-xs text-stone-400">02</span>
-              </div>
-              <h3 class="text-xl font-bold text-stone-900">冰箱看板：公用備忘與採買</h3>
-              <p class="text-sm sm:text-base text-stone-600 leading-relaxed">
-                洗碗精或衛生紙快沒了，路過冰箱按一下 +1。正在超市採買的室友手機即刻收到推播，下班順路即時救援。
-              </p>
-            </div>
-            <div class="pt-4 border-t border-stone-100 flex items-center justify-between text-xs text-stone-500">
-              <span>公用耗材採買</span>
-              <a href="#notes" class="tactile-btn text-stone-700 hover:text-[#D93829] font-medium flex items-center gap-1">
-                <span>體驗此情境</span>
-                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-              </a>
-            </div>
-          </article>
-
-        </div>
-
-      </div>
-    </section>
-
-    <!-- 4. 動態線上模擬器 (Interactive Simulator with E-ink Waveform Motion) -->
-    <section id="simulator" class="py-16 sm:py-20 border-t border-[#E2DFD7] max-w-6xl mx-auto px-4 sm:px-6">
-      <div class="space-y-10">
-        
-        <div class="max-w-2xl text-left reveal-init">
-          <h2 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 tracking-tight leading-snug">
-            切換情境，親身體驗 0.28 秒水墨微刷新
-          </h2>
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          
-          <!-- 左欄：手機控制端 (Reveal) -->
-          <div class="lg:col-span-5 paper-card p-6 space-y-6 reveal-init delay-1">
-            <div class="flex items-center justify-between border-b border-stone-200 pb-3">
-              <span class="font-bold text-sm text-stone-900 flex items-center gap-1.5">
-                <i data-lucide="smartphone" class="w-4 h-4 text-stone-600"></i> 手機端控制台
+            <div class="flex flex-wrap items-center gap-2 pt-1 text-xs font-medium text-stone-700">
+              <span class="px-3 py-1.5 rounded-lg bg-white border border-[#E2DFD7] flex items-center gap-1.5">
+                <i data-lucide="eye-off" class="w-3.5 h-3.5 text-stone-500"></i> 漫反射無藍光
               </span>
-              <span class="text-xs font-mono text-stone-400">MQTT 1.2s</span>
+              <span class="px-3 py-1.5 rounded-lg bg-white border border-[#E2DFD7] flex items-center gap-1.5">
+                <i data-lucide="battery-charging" class="w-3.5 h-3.5 text-stone-500"></i> 180 天超長續航
+              </span>
+              <span class="px-3 py-1.5 rounded-lg bg-white border border-[#E2DFD7] flex items-center gap-1.5">
+                <i data-lucide="magnet" class="w-3.5 h-3.5 text-stone-500"></i> 磁吸免牽線安裝
+              </span>
             </div>
 
-            <!-- 情境按鍵清單 -->
-            <div class="space-y-2.5">
-              <label class="text-xs font-medium text-stone-500 block">生活情境快捷切換</label>
-              
-              <button type="button" onclick="selectScenario('focus')" data-scenario="focus" class="scenario-btn tactile-btn w-full p-3.5 rounded-xl border-2 border-stone-900 bg-stone-900 text-white font-medium text-left flex items-center justify-between shadow-xs">
-                <span class="flex items-center gap-2 text-sm">
-                  <i data-lucide="laptop" class="w-4 h-4"></i> 專注研討中
-                </span>
-                <span class="text-xs opacity-80">勿敲門</span>
+            <div class="pt-2 flex flex-wrap items-center gap-3">
+              <button type="button" onclick="switchPage('interactive')" class="tactile-btn px-6 py-3.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-medium text-sm shadow-sm flex items-center gap-2">
+                <span>前往互動體驗</span>
+                <i data-lucide="arrow-right" class="w-4 h-4"></i>
               </button>
-
-              <button type="button" onclick="selectScenario('recharge')" data-scenario="recharge" class="scenario-btn tactile-btn w-full p-3.5 rounded-xl border border-stone-200 bg-white hover:border-stone-400 text-stone-800 font-medium text-left flex items-center justify-between">
-                <span class="flex items-center gap-2 text-sm">
-                  <i data-lucide="battery-low" class="w-4 h-4 text-[#D93829]"></i> 社交電量不足
-                </span>
-                <span class="text-xs text-stone-500">休息充電</span>
-              </button>
-
-              <button type="button" onclick="selectScenario('away')" data-scenario="away" class="scenario-btn tactile-btn w-full p-3.5 rounded-xl border border-stone-200 bg-white hover:border-stone-400 text-stone-800 font-medium text-left flex items-center justify-between">
-                <span class="flex items-center gap-2 text-sm">
-                  <i data-lucide="map-pin" class="w-4 h-4 text-stone-500"></i> 外出圖書館
-                </span>
-                <span class="text-xs text-stone-500">21:00 返家</span>
-              </button>
-
-              <button type="button" onclick="selectScenario('party')" data-scenario="party" class="scenario-btn tactile-btn w-full p-3.5 rounded-xl border border-stone-200 bg-white hover:border-stone-400 text-stone-800 font-medium text-left flex items-center justify-between">
-                <span class="flex items-center gap-2 text-sm">
-                  <i data-lucide="utensils" class="w-4 h-4 text-emerald-600"></i> 客廳煮晚餐中
-                </span>
-                <span class="text-xs text-stone-500">歡迎一起吃</span>
+              <button type="button" onclick="openPreorderModal()" class="tactile-btn px-5 py-3.5 rounded-xl bg-white hover:bg-stone-50 border border-[#E2DFD7] text-stone-700 font-medium text-sm flex items-center gap-2">
+                <span>預約產品體驗</span>
               </button>
             </div>
+          </div>
 
-            <!-- 社交電量滑動控制 -->
-            <div class="pt-4 border-t border-stone-100 space-y-2">
-              <div class="flex items-center justify-between text-xs font-medium text-stone-700">
-                <span>自訂社交電量</span>
-                <span id="battery-val-label" class="font-mono font-bold text-[#D93829]">20%</span>
+          <!-- 右欄：實體 7.5 吋 3:2 看板與 3 視角切換 -->
+          <div class="lg:col-span-6 flex flex-col items-center justify-center">
+            <div class="w-full max-w-[480px]">
+              <div class="flex items-center justify-center gap-1.5 p-1 rounded-xl bg-stone-200/80 border border-stone-300 w-fit mx-auto mb-3">
+                <button type="button" onclick="switchHardwareView('front')" data-hw-view="front" class="hw-view-btn tactile-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-stone-900 text-white shadow-xs">
+                  <i data-lucide="monitor" class="w-3.5 h-3.5 mr-1 inline"></i> 正面 7.5"
+                </button>
+                <button type="button" onclick="switchHardwareView('side')" data-hw-view="side" class="hw-view-btn tactile-btn px-3 py-1.5 rounded-lg text-xs font-medium text-stone-700 hover:text-stone-900">
+                  <i data-lucide="columns-2" class="w-3.5 h-3.5 mr-1 inline"></i> 側面 12mm
+                </button>
+                <button type="button" onclick="switchHardwareView('back')" data-hw-view="back" class="hw-view-btn tactile-btn px-3 py-1.5 rounded-lg text-xs font-medium text-stone-700 hover:text-stone-900">
+                  <i data-lucide="magnet" class="w-3.5 h-3.5 mr-1 inline"></i> 背面磁吸
+                </button>
               </div>
-              <input type="range" id="battery-slider" min="0" max="100" value="20" oninput="updateBatteryFromSlider(this.value)" class="w-full accent-[#D93829] cursor-pointer" />
+
+              <div class="epd-frame p-4 sm:p-5 relative overflow-hidden flex flex-col justify-between">
+                <div class="flex items-center justify-between px-2 pb-3 text-stone-500 text-xs font-mono border-b border-stone-800">
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    <span>SYNCED · 7.5" DISPLAY</span>
+                  </span>
+                  <span class="text-xs text-stone-400">ESP32 LOW POWER</span>
+                </div>
+
+                <!-- 視角 1：正面 -->
+                <div id="hw-panel-front" class="hw-view-panel hw-active flex-col justify-between my-2">
+                  <div id="hero-eink-panel" class="epd-screen rounded-2xl p-6 text-stone-900 flex flex-col justify-between select-none">
+                    <div class="flex items-center justify-between border-b border-stone-300 pb-3 text-xs">
+                      <span class="font-bold flex items-center gap-1.5 text-stone-800">
+                        <i data-lucide="door-closed" class="w-4 h-4"></i> 房門 A
+                      </span>
+                      <div class="flex items-center gap-3">
+                        <span id="hero-clock" class="font-mono font-bold">15:42</span>
+                        <span class="px-1.5 py-0.5 rounded border border-stone-400 font-mono text-xs">94%</span>
+                      </div>
+                    </div>
+
+                    <div class="py-3 space-y-1.5">
+                      <span id="hero-status-badge" class="inline-block px-2.5 py-1 rounded bg-[#D93829] text-white font-mono text-xs font-bold">
+                        DO NOT DISTURB
+                      </span>
+                      <h2 id="hero-status-title" class="text-2xl sm:text-3xl font-bold tracking-tight text-stone-900">
+                        線上專案研討中
+                      </h2>
+                      <p id="hero-status-desc" class="text-xs sm:text-sm text-stone-600">
+                        預計 17:30 結束，路過請放輕腳步
+                      </p>
+                    </div>
+
+                    <div class="pt-2 border-t border-stone-300">
+                      <div class="flex items-center justify-between text-xs text-stone-600 mb-1.5">
+                        <span>社交電量</span>
+                        <span id="hero-battery-text" class="font-mono font-bold text-[#D93829]">20%</span>
+                      </div>
+                      <div class="w-full h-2 bg-stone-300 rounded-full overflow-hidden">
+                        <div id="hero-battery-bar" class="h-full w-full bg-[#D93829] rounded-full" style="transform: scaleX(0.2);"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 視角 2：側面 -->
+                <div id="hw-panel-side" class="hw-view-panel hw-hidden flex-col justify-center items-center py-5 my-2 bg-stone-900/60 rounded-2xl border border-stone-800/80 text-stone-300 space-y-4">
+                  <div class="w-full max-w-[320px] flex items-center justify-between px-4">
+                    <div class="text-left space-y-0.5">
+                      <span class="text-xs font-mono text-emerald-400">實體微動按鈕</span>
+                      <div class="text-xs font-medium text-white">頂部實體手感開關</div>
+                    </div>
+                    <div class="w-12 h-3 border-t-2 border-r-2 border-emerald-400/60"></div>
+                  </div>
+
+                  <div class="relative w-14 h-36 rounded-xl bg-stone-800 border-2 border-stone-500 flex flex-col justify-between items-center py-3">
+                    <div class="w-6 h-2 rounded bg-stone-400 border border-stone-300"></div>
+                    <div class="text-xs font-mono text-stone-400 -rotate-90 whitespace-nowrap">12mm SLIM</div>
+                    <div class="w-5 h-1.5 rounded-full bg-stone-950 border border-stone-700"></div>
+                  </div>
+
+                  <div class="w-full max-w-[320px] flex items-center justify-between px-4">
+                    <div class="w-12 h-3 border-b-2 border-l-2 border-[#D93829]/60"></div>
+                    <div class="text-right space-y-0.5">
+                      <span class="text-xs font-mono text-[#D93829]">Type-C 應急快充</span>
+                      <div class="text-xs font-medium text-white">半年僅需充電一次</div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 視角 3：背面 -->
+                <div id="hw-panel-back" class="hw-view-panel hw-hidden flex-col justify-between py-5 px-6 my-2 bg-stone-900/80 rounded-2xl border border-stone-800 text-stone-300">
+                  <div class="flex items-center justify-between pb-3 border-b border-stone-800 font-mono text-xs text-stone-400">
+                    <span>BACK ANATOMY · 免打孔安裝</span>
+                    <span class="text-emerald-400">4× N52 MAGNETS</span>
+                  </div>
+
+                  <div class="grid grid-cols-2 gap-4 py-2">
+                    <div class="p-3 rounded-xl bg-stone-800/80 border border-stone-700/80 space-y-1 text-center">
+                      <div class="w-7 h-7 rounded-full bg-stone-700 mx-auto flex items-center justify-center text-emerald-400">
+                        <i data-lucide="magnet" class="w-4 h-4"></i>
+                      </div>
+                      <div class="font-bold text-xs text-white">釹鐵硼強磁</div>
+                      <p class="text-xs text-stone-400">鐵門直接吸附不位移</p>
+                    </div>
+                    <div class="p-3 rounded-xl bg-stone-800/80 border border-stone-700/80 space-y-1 text-center">
+                      <div class="w-7 h-7 rounded-full bg-stone-700 mx-auto flex items-center justify-center text-amber-400">
+                        <i data-lucide="shield-check" class="w-4 h-4"></i>
+                      </div>
+                      <div class="font-bold text-xs text-white">無痕矽膠緩衝</div>
+                      <p class="text-xs text-stone-400">保護門漆退租零痕跡</p>
+                    </div>
+                  </div>
+
+                  <div class="p-2 rounded-lg bg-stone-950/60 border border-stone-800 text-xs text-stone-400 text-center">
+                    木門租屋族專用：頂部附帶編織繩掛孔，可直接掛於門把
+                  </div>
+                </div>
+
+                <div id="hero-hw-footer-label" class="pt-3 px-2 text-center text-xs text-stone-400 border-t border-stone-800">
+                  正面視角 · 7.5 吋雙色電子紙 · 靜態 0 瓦耗電
+                </div>
+              </div>
+
+              <!-- 快捷預設切換 -->
+              <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
+                <span class="text-stone-400 text-xs">切換看板：</span>
+                <button type="button" onclick="switchHeroPreset('focus')" data-hero-preset="focus" class="hero-chip tactile-btn px-2.5 py-1 rounded-md text-xs font-medium bg-stone-900 text-white">專注研討</button>
+                <button type="button" onclick="switchHeroPreset('recharge')" data-hero-preset="recharge" class="hero-chip tactile-btn px-2.5 py-1 rounded-md text-xs font-medium bg-white text-stone-700 border border-stone-200">社交充電</button>
+                <button type="button" onclick="switchHeroPreset('away')" data-hero-preset="away" class="hero-chip tactile-btn px-2.5 py-1 rounded-md text-xs font-medium bg-white text-stone-700 border border-stone-200">出門自習</button>
+                <button type="button" onclick="switchHeroPreset('party')" data-hero-preset="party" class="hero-chip tactile-btn px-2.5 py-1 rounded-md text-xs font-medium bg-white text-stone-700 border border-stone-200">煮晚餐中</button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- 兩大合租生活場景 -->
+      <section id="scenarios" class="py-16 sm:py-20 border-t border-[#E2DFD7] bg-[#EEECE6]/40 transition-colors duration-300">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 space-y-10">
+          <div class="max-w-2xl text-left">
+            <h2 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 tracking-tight leading-snug">
+              把生活瑣事透明化，留給彼此自在呼吸的空間
+            </h2>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <article class="paper-card p-7 sm:p-8 flex flex-col justify-between space-y-6">
+              <div class="space-y-3">
+                <div class="flex items-center justify-between text-stone-500">
+                  <i data-lucide="shield" class="w-5 h-5 text-stone-800"></i>
+                  <span class="font-mono text-xs text-stone-400">01</span>
+                </div>
+                <h3 class="text-xl font-bold text-stone-900">房門掛牌：隱私與社交電量</h3>
+                <p class="text-sm sm:text-base text-stone-600 leading-relaxed">
+                  結束整天工作回家，想安靜休息卻不好意思回絕室友。門牌即時同步狀態，看一眼燈號心領神會，不必敲門探頭。
+                </p>
+              </div>
+              <div class="pt-4 border-t border-stone-100 flex items-center justify-between text-xs text-stone-500">
+                <span>門外專注勿擾</span>
+                <button type="button" onclick="switchPage('interactive', { mode: 'battery' })" class="tactile-btn text-stone-700 hover:text-[#D93829] font-medium flex items-center gap-1">
+                  <span>體驗此情境</span>
+                  <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </article>
+
+            <article class="paper-card p-7 sm:p-8 flex flex-col justify-between space-y-6">
+              <div class="space-y-3">
+                <div class="flex items-center justify-between text-stone-500">
+                  <i data-lucide="shopping-bag" class="w-5 h-5 text-stone-800"></i>
+                  <span class="font-mono text-xs text-stone-400">02</span>
+                </div>
+                <h3 class="text-xl font-bold text-stone-900">冰箱看板：公用備忘與採買</h3>
+                <p class="text-sm sm:text-base text-stone-600 leading-relaxed">
+                  洗碗精或衛生紙快沒了，路過冰箱按一下便條。正在超市採買的室友手機即刻收到推播，下班順路即時救援。
+                </p>
+              </div>
+              <div class="pt-4 border-t border-stone-100 flex items-center justify-between text-xs text-stone-500">
+                <span>公用耗材採買</span>
+                <button type="button" onclick="switchPage('interactive', { mode: 'notes' })" class="tactile-btn text-stone-700 hover:text-[#D93829] font-medium flex items-center gap-1">
+                  <span>體驗此情境</span>
+                  <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 硬體規格介紹 -->
+      <section id="tech" class="py-16 sm:py-20 border-t border-[#E2DFD7] max-w-6xl mx-auto px-4 sm:px-6">
+        <div class="space-y-10">
+          <div class="max-w-2xl text-left">
+            <h2 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 tracking-tight leading-snug">
+              為低功耗與生活美感雕琢的純粹硬體
+            </h2>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <article class="paper-card p-6 space-y-2">
+              <span class="text-xs font-mono text-stone-400">DISPLAY</span>
+              <div class="text-xl font-bold text-stone-900">7.5" E-Ink</div>
+              <p class="text-xs sm:text-sm text-stone-600">800×480 雙色水墨屏，漫反射無刺眼背光</p>
+            </article>
+            <article class="paper-card p-6 space-y-2">
+              <span class="text-xs font-mono text-stone-400">MCU</span>
+              <div class="text-xl font-bold text-stone-900">ESP32-S3</div>
+              <p class="text-xs sm:text-sm text-stone-600">雙核心低功耗微處理器，支援深度睡眠模式</p>
+            </article>
+            <article class="paper-card p-6 space-y-2">
+              <span class="text-xs font-mono text-stone-400">BATTERY</span>
+              <div class="text-xl font-bold text-stone-900">180 天續航</div>
+              <p class="text-xs sm:text-sm text-stone-600">2000mAh 鋰電池，每日微刷新 15 次免充電</p>
+            </article>
+            <article class="paper-card p-6 space-y-2">
+              <span class="text-xs font-mono text-stone-400">PROTOCOL</span>
+              <div class="text-xl font-bold text-stone-900">MQTT / BLE</div>
+              <p class="text-xs sm:text-sm text-stone-600">輕量級物聯網協定，室內無縫自動配對同步</p>
+            </article>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ====================================================== -->
+    <!-- 分頁 2：互動 (只有同步板：社交電量 / 留言板 / 塗鴉模式)     -->
+    <!-- ====================================================== -->
+    <div id="page-interactive" class="page-view">
+      <section class="py-12 sm:py-16 px-4 sm:px-6 max-w-6xl mx-auto space-y-8">
+
+        <!-- 標題 -->
+        <div class="max-w-2xl space-y-1.5">
+          <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 tracking-tight">
+            Synk.paper 同步板互動體驗
+          </h1>
+          <p class="text-sm sm:text-base text-stone-600">
+            自由切換三種顯示模式，親手操作 3:2 雙色電子紙看板。
+          </p>
+        </div>
+
+        <!-- 左右操作區 (頂部完全切齊，上方並排模式切換與電子紙日夜滑塊) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start pt-2 lg:pt-12">
+
+          <!-- 左欄：依模式動態切換控制台 -->
+          <div class="lg:col-span-5">
+
+            <!-- 控制台 1：社交電量模式 -->
+            <div id="ctrl-mode-battery" class="paper-card p-6 space-y-6">
+              <div class="flex items-center justify-between border-b border-stone-200 pb-3">
+                <span class="font-bold text-sm text-stone-900 flex items-center gap-1.5">
+                  <i data-lucide="smartphone" class="w-4 h-4 text-stone-600"></i> 手機端控制台
+                </span>
+                <span class="text-xs font-mono text-stone-400">MQTT 1.2s</span>
+              </div>
+
+              <div class="space-y-2.5">
+                <span class="text-xs font-medium text-stone-500 block">生活情境快捷切換</span>
+                <button type="button" onclick="selectScenario('focus')" data-scenario="focus" class="scenario-btn tactile-btn w-full p-3.5 rounded-xl border-2 border-stone-900 bg-stone-900 text-white font-medium text-left flex items-center justify-between shadow-xs">
+                  <span class="flex items-center gap-2 text-sm"><i data-lucide="laptop" class="w-4 h-4"></i> 專注研討中</span>
+                  <span class="text-xs opacity-80">勿敲門</span>
+                </button>
+                <button type="button" onclick="selectScenario('recharge')" data-scenario="recharge" class="scenario-btn tactile-btn w-full p-3.5 rounded-xl border border-stone-200 bg-white hover:border-stone-400 text-stone-800 font-medium text-left flex items-center justify-between">
+                  <span class="flex items-center gap-2 text-sm"><i data-lucide="battery-low" class="w-4 h-4 text-[#D93829]"></i> 社交電量不足</span>
+                  <span class="text-xs text-stone-500">休息充電</span>
+                </button>
+                <button type="button" onclick="selectScenario('away')" data-scenario="away" class="scenario-btn tactile-btn w-full p-3.5 rounded-xl border border-stone-200 bg-white hover:border-stone-400 text-stone-800 font-medium text-left flex items-center justify-between">
+                  <span class="flex items-center gap-2 text-sm"><i data-lucide="map-pin" class="w-4 h-4 text-stone-500"></i> 外出圖書館</span>
+                  <span class="text-xs text-stone-500">21:00 返家</span>
+                </button>
+                <button type="button" onclick="selectScenario('party')" data-scenario="party" class="scenario-btn tactile-btn w-full p-3.5 rounded-xl border border-stone-200 bg-white hover:border-stone-400 text-stone-800 font-medium text-left flex items-center justify-between">
+                  <span class="flex items-center gap-2 text-sm"><i data-lucide="utensils" class="w-4 h-4 text-emerald-600"></i> 客廳煮晚餐中</span>
+                  <span class="text-xs text-stone-500">歡迎一起吃</span>
+                </button>
+              </div>
+
+              <div class="pt-4 border-t border-stone-100 space-y-2">
+                <div class="flex items-center justify-between text-xs font-medium text-stone-700">
+                  <span>自訂社交電量</span>
+                  <span id="battery-val-label" class="font-mono font-bold text-[#D93829]">20%</span>
+                </div>
+                <input type="range" id="battery-slider" min="0" max="100" value="20" oninput="updateBatteryFromSlider(this.value)" class="w-full cursor-pointer" aria-label="自訂社交電量百分比" />
+              </div>
+            </div>
+
+            <!-- 控制台 2：留言板模式 -->
+            <form id="ctrl-mode-notes" onsubmit="addNote(event)" class="hidden paper-card p-6 space-y-4">
+              <div class="flex items-center justify-between border-b border-stone-200 pb-3">
+                <span class="font-bold text-sm text-stone-900 flex items-center gap-1.5">
+                  <i data-lucide="sticky-note" class="w-4 h-4 text-stone-600"></i> 留張便條給室友
+                </span>
+                <span class="text-xs font-mono text-stone-400">SYNC</span>
+              </div>
+
+              <div class="space-y-1.5">
+                <label for="note-author-input" class="text-xs font-medium text-stone-600">你的暱稱</label>
+                <input type="text" id="note-author-input" placeholder="例如：室友 A、Alex" class="w-full px-3 py-2 text-sm rounded-lg border border-stone-200 bg-white focus:outline-none focus:border-stone-900" />
+              </div>
+
+              <div class="space-y-1.5">
+                <label for="note-text-input" class="text-xs font-medium text-stone-600">留言內容</label>
+                <textarea id="note-text-input" rows="4" required placeholder="寫下想提醒室友的瑣事..." class="w-full px-3 py-2 text-sm rounded-lg border border-stone-200 bg-white focus:outline-none focus:border-stone-900 resize-none"></textarea>
+              </div>
+
+              <div class="flex items-center justify-between pt-2">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs text-stone-500">顏色標籤：</span>
+                  <button type="button" onclick="setNoteColor('white')" data-color="white" class="note-color-btn tactile-btn w-6 h-6 rounded-full bg-white border border-stone-300 ring-2 ring-stone-900" title="日常白" aria-label="日常白便條"></button>
+                  <button type="button" onclick="setNoteColor('red')" data-color="red" class="note-color-btn tactile-btn w-6 h-6 rounded-full bg-[#D93829] border border-[#D93829]" title="加急紅" aria-label="加急紅便條"></button>
+                </div>
+                <button type="submit" class="tactile-btn px-4 py-2 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium">
+                  張貼至同步板
+                </button>
+              </div>
+            </form>
+
+            <!-- 控制台 3：塗鴉模式 -->
+            <div id="ctrl-mode-draw" class="hidden paper-card p-6 space-y-5">
+              <div class="flex items-center justify-between border-b border-stone-200 pb-3">
+                <span class="font-bold text-sm text-stone-900 flex items-center gap-1.5">
+                  <i data-lucide="pen-tool" class="w-4 h-4 text-stone-600"></i> 雙色水墨畫筆工具
+                </span>
+                <span class="text-xs font-mono text-stone-400">CANVAS</span>
+              </div>
+
+              <div class="space-y-2">
+                <span class="text-xs font-medium text-stone-500 block">選擇畫筆與墨色</span>
+                <div class="grid grid-cols-3 gap-2">
+                  <button type="button" onclick="setDrawTool('black')" data-draw-tool="black" class="draw-tool-btn tactile-btn px-3 py-2 rounded-lg text-xs font-medium bg-stone-900 text-white border border-stone-900 flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-current"></span> 墨黑筆
+                  </button>
+                  <button type="button" onclick="setDrawTool('red')" data-draw-tool="red" class="draw-tool-btn tactile-btn px-3 py-2 rounded-lg text-xs font-medium bg-white text-stone-700 border border-stone-200 flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-[#D93829]"></span> 朱紅筆
+                  </button>
+                  <button type="button" onclick="setDrawTool('eraser')" data-draw-tool="eraser" class="draw-tool-btn tactile-btn px-3 py-2 rounded-lg text-xs font-medium bg-white text-stone-700 border border-stone-200 flex items-center gap-1.5">
+                    <i data-lucide="eraser" class="w-3.5 h-3.5"></i> 橡皮擦
+                  </button>
+                </div>
+              </div>
+
+              <div class="space-y-2">
+                <span class="text-xs font-medium text-stone-500 block">筆畫粗細</span>
+                <div class="flex items-center gap-3">
+                  <button type="button" onclick="setDrawWidth(2)" data-draw-size="2" class="draw-size-btn tactile-btn px-3 py-1.5 rounded-lg border border-stone-200 bg-white text-xs text-stone-700">細</button>
+                  <button type="button" onclick="setDrawWidth(3)" data-draw-size="3" class="draw-size-btn tactile-btn px-3 py-1.5 rounded-lg border border-stone-200 bg-white text-xs text-stone-700 ring-2 ring-stone-900">中</button>
+                  <button type="button" onclick="setDrawWidth(6)" data-draw-size="6" class="draw-size-btn tactile-btn px-3 py-1.5 rounded-lg border border-stone-200 bg-white text-xs text-stone-700">粗</button>
+                </div>
+              </div>
+
+              <div class="pt-3 border-t border-stone-100 flex flex-wrap items-center gap-2">
+                <button type="button" onclick="undoDrawStroke()" class="tactile-btn px-3.5 py-2 rounded-lg border border-stone-200 bg-white text-xs text-stone-700 hover:border-stone-400">
+                  復原一筆
+                </button>
+                <button type="button" onclick="clearDrawCanvas()" class="tactile-btn px-3.5 py-2 rounded-lg border border-stone-200 bg-white text-xs text-stone-700 hover:text-[#D93829]">
+                  清空畫布
+                </button>
+                <button type="button" onclick="syncDrawToEink()" class="tactile-btn ml-auto px-4 py-2 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium">
+                  水墨刷新同步
+                </button>
+              </div>
             </div>
 
           </div>
 
-          <!-- 右欄：7.5" 電子紙實體看板 (Reveal) -->
-          <div class="lg:col-span-7 flex justify-center reveal-init delay-2">
+          <!-- 右欄：統一 3:2 7.5 吋電子紙同步板 + 獨立日夜開關 -->
+          <div class="lg:col-span-7 flex justify-center">
             <div class="w-full max-w-[480px] relative">
-              <!-- 電子紙專屬日夜切換開關 (桌面版絕對定位於看板右上角上方，不影響左右對齊高度) -->
-              <div class="flex justify-end mb-3 lg:mb-0 lg:absolute lg:-top-14 lg:right-0">
+
+              <!-- 同步板上方工具列：左側三模式切換 + 右側日夜滑塊 (與 480px 外框左右切齊) -->
+              <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 mb-3 lg:mb-0 lg:absolute lg:-top-14 lg:left-0 lg:right-0">
+                <div role="tablist" aria-label="同步板模式切換" class="inline-flex items-center gap-1 p-1 rounded-xl bg-stone-200/80 border border-stone-300">
+                  <button type="button" role="tab" onclick="switchInteractiveMode('battery')" data-mode="battery" class="mode-tab-btn tactile-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium bg-stone-900 text-white shadow-xs flex items-center gap-1 whitespace-nowrap">
+                    <i data-lucide="battery-medium" class="w-3.5 h-3.5"></i> 社交電量模式
+                  </button>
+                  <button type="button" role="tab" onclick="switchInteractiveMode('notes')" data-mode="notes" class="mode-tab-btn tactile-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium text-stone-700 hover:text-stone-900 flex items-center gap-1 whitespace-nowrap">
+                    <i data-lucide="sticky-note" class="w-3.5 h-3.5"></i> 留言板模式
+                  </button>
+                  <button type="button" role="tab" onclick="switchInteractiveMode('draw')" data-mode="draw" class="mode-tab-btn tactile-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium text-stone-700 hover:text-stone-900 flex items-center gap-1 whitespace-nowrap">
+                    <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i> 塗鴉模式
+                  </button>
+                </div>
+
                 <button id="epd-theme-toggle" type="button" onclick="toggleEpdNightMode()" aria-label="切換電子紙白天與夜晚模式" aria-pressed="false" title="切換電子紙白天 / 夜晚模式" class="epd-theme-switch tactile-btn">
                   <span class="epd-theme-switch-thumb" aria-hidden="true"></span>
-                  <span class="epd-theme-switch-icon sun-icon" aria-hidden="true">
-                    <i data-lucide="sun" class="w-4 h-4"></i>
-                  </span>
-                  <span class="epd-theme-switch-icon moon-icon" aria-hidden="true">
-                    <i data-lucide="moon" class="w-4 h-4"></i>
-                  </span>
+                  <span class="epd-theme-switch-icon sun-icon" aria-hidden="true"><i data-lucide="sun" class="w-4 h-4"></i></span>
+                  <span class="epd-theme-switch-icon moon-icon" aria-hidden="true"><i data-lucide="moon" class="w-4 h-4"></i></span>
                 </button>
               </div>
 
               <div class="epd-frame p-4 sm:p-5 relative">
-                
                 <div class="flex items-center justify-between px-2 pb-3 text-stone-500 text-xs font-mono border-b border-stone-800">
                   <span class="flex items-center gap-1.5">
                     <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-                    <span>ROOM A HARDWARE</span>
+                    <span id="interactive-hw-header">ROOM A · SOCIAL BATTERY</span>
                   </span>
-                  <span class="text-xs text-stone-400 flex items-center gap-1">
-                    <i id="sim-sync-icon" data-lucide="refresh-cw" class="w-3 h-3 text-stone-400"></i> ESP32-S3 NODE
-                  </span>
+                  <span class="text-xs text-stone-400">ESP32-S3 NODE</span>
                 </div>
 
-                <!-- 模擬器顯示螢幕本體 (支援水墨微波形刷新) -->
-                <div id="eink-display-panel" class="epd-screen rounded-2xl p-6 text-stone-900 flex flex-col justify-between select-none my-2">
-                  
-                  <div class="flex items-center justify-between border-b border-stone-300 pb-3 text-xs">
-                    <span class="font-bold flex items-center gap-1.5 text-stone-800">
-                      <i data-lucide="wifi" class="w-3.5 h-3.5"></i> Wi-Fi 連線中
-                    </span>
-                    <div class="flex items-center gap-2">
-                      <span id="sim-clock" class="font-mono font-bold">15:42</span>
-                      <span id="screen-battery-num" class="font-mono font-bold">20%</span>
-                      <i data-lucide="battery" class="w-3.5 h-3.5"></i>
+                <!-- 統一 3:2 電子紙螢幕容器 -->
+                <div id="interactive-epd-screen" class="epd-screen rounded-2xl p-5 sm:p-6 text-stone-900 select-none my-2 flex flex-col">
+
+                  <!-- 螢幕內容 1：社交電量模式 -->
+                  <div id="epd-mode-battery" class="flex flex-col justify-between h-full">
+                    <div class="flex items-center justify-between border-b border-stone-300 pb-3 text-xs">
+                      <span class="font-bold flex items-center gap-1.5 text-stone-800">
+                        <i data-lucide="wifi" class="w-3.5 h-3.5"></i> Wi-Fi 連線中
+                      </span>
+                      <div class="flex items-center gap-2">
+                        <span id="sim-clock" class="font-mono font-bold">15:42</span>
+                        <span id="screen-battery-num" class="font-mono font-bold">20%</span>
+                        <i data-lucide="battery" class="w-3.5 h-3.5"></i>
+                      </div>
+                    </div>
+
+                    <div class="py-3 space-y-1.5">
+                      <span id="screen-status-badge" class="inline-block px-2.5 py-1 rounded bg-stone-900 text-white font-mono text-xs font-bold">
+                        DO NOT DISTURB
+                      </span>
+                      <h2 id="screen-status-title" class="text-2xl sm:text-3xl font-bold tracking-tight text-stone-900">
+                        線上專案研討中
+                      </h2>
+                      <p id="screen-status-desc" class="text-xs sm:text-sm text-stone-600">
+                        預計 17:30 結束，路過請放輕腳步
+                      </p>
+                    </div>
+
+                    <div class="pt-2 border-t border-stone-300">
+                      <div class="w-full h-2 bg-stone-300 rounded-full overflow-hidden">
+                        <div id="sim-battery-bar" class="h-full w-full bg-[#D93829] rounded-full" style="transform: scaleX(0.2);"></div>
+                      </div>
                     </div>
                   </div>
 
-                  <div class="py-6 space-y-2">
-                    <span id="screen-status-badge" class="inline-block px-2.5 py-1 rounded bg-stone-900 text-white font-mono text-xs font-bold shadow-2xs">
-                      DO NOT DISTURB
-                    </span>
-                    <h3 id="screen-status-title" class="text-2xl sm:text-3xl font-bold tracking-tight text-stone-900">
-                      線上專案研討中
-                    </h3>
-                    <p id="screen-status-desc" class="text-xs sm:text-sm text-stone-600">
-                      預計 17:30 結束，路過請放輕腳步
-                    </p>
+                  <!-- 螢幕內容 2：留言板模式 -->
+                  <div id="epd-mode-notes" class="hidden flex-col justify-between h-full">
+                    <div class="flex items-center justify-between border-b border-stone-300 pb-2.5 text-xs mb-3 shrink-0">
+                      <span class="font-bold flex items-center gap-1.5 text-stone-800">
+                        <i data-lucide="sticky-note" class="w-3.5 h-3.5"></i> 冰箱公用留言板
+                      </span>
+                      <div class="flex items-center gap-2.5 text-stone-600">
+                        <span id="notes-count-badge" class="font-bold">2 則便條</span>
+                        <span id="notes-clock" class="font-mono font-bold">15:42</span>
+                      </div>
+                    </div>
+
+                    <div id="notes-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 flex-1 min-h-0 overflow-y-auto content-start pr-0.5"></div>
                   </div>
 
-                  <div class="pt-2 border-t border-stone-300">
-                    <div class="w-full h-2 bg-stone-300 rounded-full overflow-hidden">
-                      <div id="sim-battery-bar" class="h-full bg-[#D93829] rounded-full" style="width: 20%;"></div>
+                  <!-- 螢幕內容 3：塗鴉模式 -->
+                  <div id="epd-mode-draw" class="hidden flex-col h-full">
+                    <div class="flex items-center justify-between border-b border-stone-300 pb-2 text-xs mb-2 shrink-0">
+                      <span class="font-bold flex items-center gap-1.5 text-stone-800">
+                        <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i> 自由水墨畫布
+                      </span>
+                      <span id="draw-clock" class="font-mono font-bold text-stone-600">15:42</span>
+                    </div>
+
+                    <div class="relative flex-1 min-h-0 w-full rounded-lg border border-dashed border-stone-300/80 overflow-hidden">
+                      <div id="draw-empty-hint" class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-stone-400">
+                        直接在此拖曳滑鼠或手指開始手繪塗鴉
+                      </div>
+                      <canvas id="epd-draw-canvas"></canvas>
                     </div>
                   </div>
 
                 </div>
 
-                <div class="pt-3 px-2 text-center text-xs text-stone-400 border-t border-stone-800">
-                  雙色 E-ink 局部微刷新 · 0.28s 極速響應
-                </div>
-
-              </div>
-            </div>
-          </div>
-
-        </div>
-
-      </div>
-    </section>
-
-    <!-- 5. 室友便條備忘牆 (Notes Wall with Drop-in & Tear-off Physics) -->
-    <section id="notes" class="py-16 sm:py-20 border-t border-[#E2DFD7] bg-[#EEECE6]/40 transition-colors duration-400">
-      <div class="max-w-6xl mx-auto px-4 sm:px-6 space-y-10">
-        
-        <div class="max-w-2xl text-left reveal-init">
-          <h2 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 tracking-tight leading-snug">
-            冰箱門上的數位留言板，有話溫柔說
-          </h2>
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          
-          <!-- 新增便條表單 -->
-          <form onsubmit="addNote(event)" class="lg:col-span-5 paper-card p-6 space-y-4 reveal-init delay-1">
-            <h3 class="font-bold text-sm text-stone-900">留張便條給室友</h3>
-
-            <div class="space-y-1.5">
-              <label for="note-author-input" class="text-xs font-medium text-stone-600">你的暱稱</label>
-              <input type="text" id="note-author-input" placeholder="例如：室友 A、Alex" class="w-full px-3 py-2 text-sm rounded-lg border border-stone-200 bg-white focus:outline-none focus:border-stone-900" />
-            </div>
-
-            <div class="space-y-1.5">
-              <label for="note-text-input" class="text-xs font-medium text-stone-600">留言內容</label>
-              <textarea id="note-text-input" rows="3" required placeholder="寫下想提醒室友的瑣事..." class="w-full px-3 py-2 text-sm rounded-lg border border-stone-200 bg-white focus:outline-none focus:border-stone-900 resize-none"></textarea>
-            </div>
-
-            <div class="flex items-center justify-between pt-1">
-              <div class="flex items-center gap-2">
-                <span class="text-xs text-stone-500">顏色標籤：</span>
-                <button type="button" onclick="setNoteColor('white')" data-color="white" class="note-color-btn tactile-btn w-6 h-6 rounded-full bg-white border border-stone-300 ring-2 ring-stone-900 shadow-xs" title="日常白"></button>
-                <button type="button" onclick="setNoteColor('red')" data-color="red" class="note-color-btn tactile-btn w-6 h-6 rounded-full bg-[#D93829] border border-[#D93829] shadow-xs" title="加急紅"></button>
-              </div>
-
-              <button type="submit" class="tactile-btn px-4 py-2 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium shadow-xs">
-                張貼便條
-              </button>
-            </div>
-          </form>
-
-          <!-- 便條展示：7.5" 冰箱磁吸電子紙同步板 -->
-          <div class="lg:col-span-7 flex justify-center reveal-init delay-2">
-            <div class="w-full max-w-[480px]">
-              <div class="epd-frame p-4 sm:p-5 relative">
-                <div class="flex items-center justify-between px-2 pb-3 text-stone-500 text-xs font-mono border-b border-stone-800">
-                  <span class="flex items-center gap-1.5">
-                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-                    <span>FRIDGE MEMO BOARD</span>
-                  </span>
-                  <span class="text-xs text-stone-400 flex items-center gap-1">
-                    <i data-lucide="pin" class="w-3 h-3 text-stone-400"></i> MAGNETIC · 7.5" EPD
-                  </span>
-                </div>
-
-                <!-- 電子紙留言螢幕本體 (統一 4:3 比例，內部可捲動不撐破外框) -->
-                <div id="notes-epd-screen" class="epd-screen rounded-2xl p-5 sm:p-6 text-stone-900 flex flex-col justify-between select-none my-2">
-                  <div class="flex items-center justify-between border-b border-stone-300 pb-3 text-xs mb-3 shrink-0">
-                    <span class="font-bold flex items-center gap-1.5 text-stone-800">
-                      <i data-lucide="sticky-note" class="w-3.5 h-3.5"></i> 冰箱公用留言板
-                    </span>
-                    <div class="flex items-center gap-2.5 text-stone-600">
-                      <span id="notes-count-badge" class="font-bold">2 則便條</span>
-                      <span id="notes-clock" class="font-mono font-bold">15:42</span>
-                    </div>
-                  </div>
-
-                  <div id="notes-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1 min-h-0 overflow-y-auto content-start pr-0.5">
-                    <!-- 由 JS 動態渲染 -->
-                  </div>
-                </div>
-
-                <div class="pt-3 px-2 text-center text-xs text-stone-400 border-t border-stone-800">
-                  雙色 E-ink 磁吸冰箱面板 · 零眩光長駐顯示
+                <div id="interactive-hw-footer" class="pt-3 px-2 text-center text-xs text-stone-400 border-t border-stone-800">
+                  社交電量模式 · 雙色 E-ink 0.28s 局部刷新
                 </div>
               </div>
             </div>
           </div>
 
         </div>
+      </section>
+    </div>
 
-      </div>
-    </section>
-
-    <!-- 6. 技術規格 (Specs Section) -->
-    <section id="tech" class="py-16 sm:py-20 border-t border-[#E2DFD7] max-w-6xl mx-auto px-4 sm:px-6">
-      <div class="space-y-10">
-        
-        <div class="max-w-2xl text-left reveal-init">
-          <h2 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 tracking-tight leading-snug">
-            為低功耗與生活美感雕琢的純粹硬體
-          </h2>
-        </div>
-
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
-          <div class="paper-card p-5 space-y-2 reveal-init delay-1">
-            <span class="text-xs font-mono text-stone-400">DISPLAY</span>
-            <div class="text-lg sm:text-xl font-bold text-stone-900">7.5" E-Ink</div>
-            <p class="text-xs text-stone-600">800×480 雙色水墨屏，漫反射無刺眼背光</p>
+    <!-- ====================================================== -->
+    <!-- 分頁 3：用戶回饋數據分析 (預設空白，由第五頁表單即時匯入)    -->
+    <!-- ====================================================== -->
+    <div id="page-analytics" class="page-view">
+      <section class="py-12 sm:py-16 px-4 sm:px-6 max-w-6xl mx-auto space-y-8">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div class="space-y-1.5">
+            <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 tracking-tight">
+              用戶回饋數據分析
+            </h1>
+            <p class="text-sm sm:text-base text-stone-600">
+              訪客於「表單」頁同意並送出問卷後，數據將即時匯入下方統計圖表。
+            </p>
           </div>
-          <div class="paper-card p-5 space-y-2 reveal-init delay-2">
-            <span class="text-xs font-mono text-stone-400">MCU</span>
-            <div class="text-lg sm:text-xl font-bold text-stone-900">ESP32-S3</div>
-            <p class="text-xs text-stone-600">雙核心低功耗微處理器，支援深度睡眠模式</p>
-          </div>
-          <div class="paper-card p-5 space-y-2 reveal-init delay-3">
-            <span class="text-xs font-mono text-stone-400">BATTERY</span>
-            <div class="text-lg sm:text-xl font-bold text-stone-900">180 天續航</div>
-            <p class="text-xs text-stone-600">2000mAh 鋰電池，每日微刷新 15 次免充電</p>
-          </div>
-          <div class="paper-card p-5 space-y-2 reveal-init delay-1">
-            <span class="text-xs font-mono text-stone-400">PROTOCOL</span>
-            <div class="text-lg sm:text-xl font-bold text-stone-900">MQTT / BLE</div>
-            <p class="text-xs text-stone-600">輕量級物聯網協定，室內無縫自動配對同步</p>
+          <div class="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+            <div id="analytics-cloud-status" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-stone-200 text-xs text-stone-600">
+              <span class="w-2 h-2 rounded-full bg-stone-400"></span>
+              <span>連線雲端中...</span>
+            </div>
+            <button type="button" onclick="switchPage('survey')" class="tactile-btn px-4 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium">
+              前往填寫表單
+            </button>
           </div>
         </div>
 
-      </div>
-    </section>
+        <!-- 無數據空白提示 -->
+        <div id="analytics-empty-banner" class="paper-card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-dashed">
+          <div class="flex items-center gap-3">
+            <i data-lucide="bar-chart-3" class="w-5 h-5 text-stone-400 shrink-0"></i>
+            <p class="text-sm text-stone-600">目前尚未收集到訪客表單數據，所有統計欄位均保持空白。</p>
+          </div>
+          <button type="button" onclick="switchPage('survey')" class="tactile-btn px-3.5 py-2 rounded-lg border border-stone-200 bg-white text-xs text-stone-700 hover:border-stone-400 shrink-0">
+            立即填寫第一筆回饋
+          </button>
+        </div>
+
+        <!-- 總覽數字卡片 -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+          <div class="paper-card p-6 space-y-1.5">
+            <span class="text-xs text-stone-500">總回饋樣本數</span>
+            <div id="stat-total-count" class="text-3xl font-bold font-mono tabular-nums text-stone-900">0</div>
+          </div>
+          <div class="paper-card p-6 space-y-1.5">
+            <span class="text-xs text-stone-500">最常見居住模式</span>
+            <div id="stat-top-living" class="text-2xl font-bold text-stone-900">尚無資料</div>
+          </div>
+          <div class="paper-card p-6 space-y-1.5">
+            <span class="text-xs text-stone-500">主要年齡段</span>
+            <div id="stat-top-age" class="text-2xl font-bold text-stone-900">尚無資料</div>
+          </div>
+        </div>
+
+        <!-- 三大分布長條圖 -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="paper-card p-6 space-y-4">
+            <h2 class="text-base font-bold text-stone-900">居住模式分布</h2>
+            <div id="chart-living" class="space-y-3"></div>
+          </div>
+          <div class="paper-card p-6 space-y-4">
+            <h2 class="text-base font-bold text-stone-900">年齡段分布</h2>
+            <div id="chart-age" class="space-y-3"></div>
+          </div>
+          <div class="paper-card p-6 space-y-4">
+            <h2 class="text-base font-bold text-stone-900">性別分布</h2>
+            <div id="chart-gender" class="space-y-3"></div>
+          </div>
+        </div>
+
+        <!-- 最新回饋紀錄清單 -->
+        <div class="paper-card p-6 space-y-3">
+          <h2 class="text-base font-bold text-stone-900">匿名回饋紀錄</h2>
+          <div id="analytics-feedback-list"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ====================================================== -->
+    <!-- 分頁 4：團隊介紹 (預設空白，由微後台動態新增標題與內文)     -->
+    <!-- ====================================================== -->
+    <div id="page-team" class="page-view">
+      <section class="py-12 sm:py-16 px-4 sm:px-6 max-w-6xl mx-auto space-y-8">
+        <div class="max-w-2xl space-y-1.5">
+          <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 tracking-tight">
+            團隊介紹
+          </h1>
+          <p class="text-sm sm:text-base text-stone-600">
+            透過網站微後台自由編輯與新增多組標題與內文區塊。
+          </p>
+        </div>
+
+        <div id="team-content-container">
+          <!-- 由 main.js 依後台設定動態渲染，預設空白 -->
+        </div>
+      </section>
+    </div>
+
+    <!-- ====================================================== -->
+    <!-- 分頁 5：體驗表單 (同意書 -> 居住/年齡/性別選擇題 -> 感謝)   -->
+    <!-- ====================================================== -->
+    <div id="page-survey" class="page-view">
+      <section class="py-12 sm:py-16 px-4 sm:px-6 max-w-3xl mx-auto space-y-8">
+        <div class="space-y-1.5">
+          <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 tracking-tight">
+            合租生活體驗表單
+          </h1>
+          <p class="text-sm sm:text-base text-stone-600">
+            您的匿名回饋將協助我們更了解不同居住型態的需求，並同步呈現在「回饋分析」頁面。
+          </p>
+        </div>
+
+        <!-- 步驟 1：資料收集同意詢問 -->
+        <div id="survey-step-consent" class="paper-card p-7 sm:p-8 space-y-6">
+          <div class="space-y-2">
+            <h2 class="text-xl font-bold text-stone-900">資料收集同意說明</h2>
+            <p class="text-sm text-stone-600 leading-relaxed">
+              在開始填寫前，請確認您是否同意我們收集本份匿名問卷資料（僅包含居住模式、年齡段、性別與選填建議，不收集姓名或聯絡方式），並用於本站的用戶回饋數據統計展示？
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 pt-2">
+            <button type="button" onclick="acceptSurveyConsent()" class="tactile-btn px-6 py-3 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-sm font-medium">
+              同意並開始填寫
+            </button>
+            <button type="button" onclick="declineSurveyConsent()" class="tactile-btn px-5 py-3 rounded-xl border border-stone-200 bg-white hover:border-stone-400 text-stone-700 text-sm font-medium">
+              不同意
+            </button>
+          </div>
+        </div>
+
+        <!-- 不同意提示畫面 -->
+        <div id="survey-step-declined" class="hidden paper-card p-8 text-center space-y-4">
+          <h2 class="text-xl font-bold text-stone-900">沒關係，感謝您的造訪</h2>
+          <p class="text-sm text-stone-600">我們尊重您的隱私選擇，不會記錄任何資料。歡迎繼續瀏覽其他分頁。</p>
+          <div class="flex flex-wrap justify-center gap-3 pt-2">
+            <button type="button" onclick="switchPage('home')" class="tactile-btn px-5 py-2.5 rounded-xl bg-stone-900 text-white text-xs font-medium">
+              回到主頁
+            </button>
+            <button type="button" onclick="resetSurveyFlow()" class="tactile-btn px-5 py-2.5 rounded-xl border border-stone-200 bg-white text-xs text-stone-700">
+              重新檢視同意說明
+            </button>
+          </div>
+        </div>
+
+        <!-- 步驟 2：簡單選擇題表單 -->
+        <form id="survey-step-form" onsubmit="submitSurveyForm(event)" class="hidden paper-card p-7 sm:p-8 space-y-7">
+          <!-- 題目 1：居住模式 -->
+          <fieldset class="space-y-3">
+            <legend class="text-sm font-bold text-stone-900">1. 您目前的居住模式是？</legend>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <label class="survey-option-card cursor-pointer p-3.5 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2.5">
+                <input type="radio" name="survey-living" value="與室友合租" required class="accent-[#D93829]" />
+                <span>與室友合租</span>
+              </label>
+              <label class="survey-option-card cursor-pointer p-3.5 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2.5">
+                <input type="radio" name="survey-living" value="學生宿舍" class="accent-[#D93829]" />
+                <span>學生宿舍</span>
+              </label>
+              <label class="survey-option-card cursor-pointer p-3.5 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2.5">
+                <input type="radio" name="survey-living" value="獨居租屋" class="accent-[#D93829]" />
+                <span>獨居租屋</span>
+              </label>
+              <label class="survey-option-card cursor-pointer p-3.5 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2.5">
+                <input type="radio" name="survey-living" value="與家人同住" class="accent-[#D93829]" />
+                <span>與家人同住</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <!-- 題目 2：年齡段 -->
+          <fieldset class="space-y-3">
+            <legend class="text-sm font-bold text-stone-900">2. 您的年齡段是？</legend>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <label class="survey-option-card cursor-pointer p-3 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2">
+                <input type="radio" name="survey-age" value="18 歲以下" required class="accent-[#D93829]" />
+                <span>18 歲以下</span>
+              </label>
+              <label class="survey-option-card cursor-pointer p-3 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2">
+                <input type="radio" name="survey-age" value="18 至 24 歲" class="accent-[#D93829]" />
+                <span>18 至 24 歲</span>
+              </label>
+              <label class="survey-option-card cursor-pointer p-3 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2">
+                <input type="radio" name="survey-age" value="25 至 34 歲" class="accent-[#D93829]" />
+                <span>25 至 34 歲</span>
+              </label>
+              <label class="survey-option-card cursor-pointer p-3 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2">
+                <input type="radio" name="survey-age" value="35 至 44 歲" class="accent-[#D93829]" />
+                <span>35 至 44 歲</span>
+              </label>
+              <label class="survey-option-card cursor-pointer p-3 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2">
+                <input type="radio" name="survey-age" value="45 歲以上" class="accent-[#D93829]" />
+                <span>45 歲以上</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <!-- 題目 3：性別 -->
+          <fieldset class="space-y-3">
+            <legend class="text-sm font-bold text-stone-900">3. 您的性別是？</legend>
+            <div class="grid grid-cols-3 gap-2.5">
+              <label class="survey-option-card cursor-pointer p-3 rounded-xl border border-stone-200 bg-white text-sm flex items-center justify-center gap-2">
+                <input type="radio" name="survey-gender" value="男" required class="accent-[#D93829]" />
+                <span>男</span>
+              </label>
+              <label class="survey-option-card cursor-pointer p-3 rounded-xl border border-stone-200 bg-white text-sm flex items-center justify-center gap-2">
+                <input type="radio" name="survey-gender" value="女" class="accent-[#D93829]" />
+                <span>女</span>
+              </label>
+              <label class="survey-option-card cursor-pointer p-3 rounded-xl border border-stone-200 bg-white text-sm flex items-center justify-center gap-2">
+                <input type="radio" name="survey-gender" value="其他" class="accent-[#D93829]" />
+                <span>其他</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <!-- 選填建議 -->
+          <div class="space-y-1.5">
+            <label for="survey-comment" class="text-sm font-bold text-stone-900">其他想法或建議（選填）</label>
+            <textarea id="survey-comment" rows="2" placeholder="歡迎分享您的合租體驗或對電子紙看板的想法..." class="w-full px-3 py-2 text-sm rounded-lg border border-stone-200 bg-white focus:outline-none focus:border-stone-900 resize-none"></textarea>
+          </div>
+
+          <div class="pt-2 flex items-center justify-between">
+            <button type="button" onclick="resetSurveyFlow()" class="text-xs text-stone-500 hover:text-stone-900">返回說明</button>
+            <button type="submit" class="tactile-btn px-6 py-3 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-sm font-medium">
+              送出問卷回饋
+            </button>
+          </div>
+        </form>
+
+        <!-- 步驟 3：感謝協助畫面 -->
+        <div id="survey-step-thanks" class="hidden paper-card p-8 sm:p-10 text-center space-y-4">
+          <div class="w-11 h-11 rounded-full bg-emerald-50 text-emerald-700 mx-auto flex items-center justify-center">
+            <i data-lucide="check" class="w-6 h-6"></i>
+          </div>
+          <div class="space-y-1.5">
+            <h2 class="text-2xl font-bold text-stone-900">非常感謝您的協助！</h2>
+            <p class="text-sm text-stone-600 max-w-md mx-auto">
+              您的匿名填答已成功記錄並即時匯入「回饋分析」頁面，謝謝您協助我們完善 Synk.paper 的合租體驗。
+            </p>
+          </div>
+          <div class="flex flex-wrap justify-center gap-3 pt-3">
+            <button type="button" onclick="switchPage('analytics')" class="tactile-btn px-5 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium">
+              查看回饋數據分析
+            </button>
+            <button type="button" onclick="resetSurveyFlow()" class="tactile-btn px-5 py-2.5 rounded-xl border border-stone-200 bg-white text-xs text-stone-700">
+              再填寫一筆
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
 
   </main>
 
-  <!-- 7. 頁尾 (Footer) -->
-  <footer class="py-12 border-t border-[#E2DFD7] bg-[#F6F5F0] transition-colors duration-400">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 space-y-8">
-      
-      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-        <div>
-          <div class="font-bold text-base text-stone-900">Synk.paper</div>
-          <p class="text-xs text-stone-500 mt-1">居家共居電子紙狀態同步看板 · 寧靜科技生活體驗</p>
+  <!-- 頁尾 -->
+  <footer class="border-t border-[#E2DFD7] bg-[#EEECE6]/50 transition-colors duration-300">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-10 space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="font-bold text-stone-900 text-base">Synk.paper</div>
+          <p class="text-xs text-stone-500">居家共居電子紙狀態同步看板 · 寧靜科技生活體驗</p>
         </div>
-
-        <div class="text-left sm:text-right space-y-1">
-          <div id="view-announcement" class="text-xs text-stone-600 hidden"></div>
-        </div>
+        <div id="view-announcement" class="text-xs text-stone-600 hidden"></div>
       </div>
 
-      <div class="pt-6 border-t border-stone-300 text-xs text-stone-400 flex items-center justify-between">
+      <div class="pt-5 border-t border-[#E2DFD7] flex items-center justify-between text-xs text-stone-400">
         <span>© 2026 Synk.paper. All rights reserved.</span>
-        <button type="button" onclick="requestAdminAccess()" class="text-stone-400 hover:text-stone-700 transition flex items-center gap-1 text-xs" title="系統後台">
+        <button type="button" onclick="requestAdminAccess()" class="text-stone-400 hover:text-stone-700 transition-colors flex items-center gap-1 text-xs" title="系統後台">
           <i data-lucide="lock" class="w-3 h-3"></i> 後台管理
         </button>
       </div>
-
     </div>
   </footer>
 
-  <!-- 8. 預約表單彈窗 (Pre-order Modal - Modal Pop Motion) -->
+  <!-- 預約體驗彈窗 -->
   <div id="preorder-modal" role="dialog" aria-modal="true" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs hidden">
-    <div class="paper-card modal-pop w-full max-w-md p-6 space-y-5 relative">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-stone-200 space-y-5 relative">
       <div class="flex items-center justify-between border-b border-stone-100 pb-3">
         <h3 class="font-bold text-base text-stone-900">預約體驗與索取產品手冊</h3>
-        <button type="button" onclick="closePreorderModal()" class="text-stone-400 hover:text-stone-700">✕</button>
+        <button type="button" onclick="closePreorderModal()" class="text-stone-400 hover:text-stone-700" aria-label="關閉彈窗">✕</button>
       </div>
-
-      <form id="lead-form" onsubmit="handleLeadSubmit(event)" class="space-y-4">
-        <div class="space-y-1.5">
-          <label for="lead-name" class="text-xs font-medium text-stone-600">你的稱呼</label>
-          <input type="text" id="lead-name" required placeholder="例如：林同學、Alex" class="w-full px-3 py-2 text-sm rounded-lg border border-stone-200 bg-white focus:outline-none focus:border-stone-900" />
+      <form onsubmit="submitPreorder(event)" class="space-y-4">
+        <div class="space-y-1">
+          <label for="preorder-name" class="text-xs font-medium text-stone-600">您的稱呼</label>
+          <input id="preorder-name" type="text" required placeholder="請輸入姓名或暱稱" class="w-full px-3 py-2 text-sm rounded-lg border border-stone-200 focus:outline-none focus:border-stone-900" />
         </div>
-
-        <div class="space-y-1.5">
-          <label for="lead-contact" class="text-xs font-medium text-stone-600">Email 或 LINE ID</label>
-          <input type="text" id="lead-contact" required placeholder="方便我們將產品資訊寄送給你" class="w-full px-3 py-2 text-sm rounded-lg border border-stone-200 bg-white focus:outline-none focus:border-stone-900" />
+        <div class="space-y-1">
+          <label for="preorder-email" class="text-xs font-medium text-stone-600">聯絡信箱</label>
+          <input id="preorder-email" type="email" required placeholder="name@example.com" class="w-full px-3 py-2 text-sm rounded-lg border border-stone-200 focus:outline-none focus:border-stone-900" />
         </div>
-
         <div class="pt-2 flex justify-end gap-2">
-          <button type="button" onclick="closePreorderModal()" class="px-4 py-2 text-xs text-stone-600 hover:text-stone-900">取消</button>
-          <button type="submit" class="tactile-btn px-5 py-2 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium shadow-xs">送出</button>
+          <button type="button" onclick="closePreorderModal()" class="tactile-btn px-4 py-2 text-xs text-stone-600">取消</button>
+          <button type="submit" class="tactile-btn px-5 py-2 rounded-lg bg-stone-900 text-white text-xs font-medium">送出預約</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- 9. 後台管理密碼驗證彈窗 (Password Auth Modal) -->
+  <!-- 後台密碼驗證彈窗 -->
   <div id="admin-auth-modal" role="dialog" aria-modal="true" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs hidden">
-    <div class="paper-card modal-pop w-full max-w-sm p-6 space-y-4 text-center">
-      <div class="w-10 h-10 rounded-full bg-stone-100 flex items-center justify-center mx-auto text-stone-700">
-        <i data-lucide="key" class="w-5 h-5"></i>
+    <div class="bg-white rounded-2xl max-w-xs w-full p-6 shadow-2xl border border-stone-200 space-y-4 text-center">
+      <div class="w-10 h-10 rounded-full bg-stone-100 mx-auto flex items-center justify-center text-stone-700">
+        <i data-lucide="key-round" class="w-5 h-5"></i>
       </div>
       <h3 class="font-bold text-base text-stone-900">請輸入管理員密碼</h3>
-      <p class="text-xs text-stone-500">預設密碼為 1314</p>
-      
       <form onsubmit="submitAdminAuth(event)" class="space-y-3">
-        <input type="password" id="admin-password-input" required class="w-full px-3 py-2 text-center text-sm font-mono tracking-widest rounded-lg border border-stone-200 focus:outline-none focus:border-stone-900" />
-        <div class="flex justify-center gap-2 pt-2">
+        <input type="password" id="admin-password-input" required aria-label="管理員密碼" class="w-full px-3 py-2 text-center text-sm font-mono rounded-lg border border-stone-200 focus:outline-none focus:border-stone-900" />
+        <div class="flex justify-center gap-2 pt-1">
           <button type="button" onclick="closeAdminAuthModal()" class="px-4 py-1.5 text-xs text-stone-600">取消</button>
-          <button type="submit" class="tactile-btn px-5 py-1.5 rounded-lg bg-stone-900 text-white text-xs font-medium">進入後台</button>
+          <button type="submit" class="tactile-btn px-5 py-1.5 rounded-lg bg-stone-900 text-white text-xs font-medium">驗證</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- 10. 後台管理抽屜 (Admin Drawer - 預設完全留空，嚴格空白) -->
+  <!-- 網站微後台抽屜 (含團隊介紹動態新增標題與內文欄位) -->
   <div id="admin-backdrop" onclick="closeAdminDrawer()" class="fixed inset-0 bg-black/40 backdrop-blur-xs z-50 hidden"></div>
   <aside id="admin-drawer" class="fixed top-0 right-0 h-full w-full sm:w-[480px] bg-white shadow-2xl z-50 translate-x-full transition-transform duration-250 flex flex-col border-l border-stone-200">
     <div class="p-6 border-b border-stone-200 flex items-center justify-between">
       <h3 class="font-bold text-base text-stone-900">Synk.paper 網站微後台</h3>
-      <button type="button" onclick="closeAdminDrawer()" class="text-stone-400 hover:text-stone-700">✕</button>
+      <button type="button" onclick="closeAdminDrawer()" class="text-stone-400 hover:text-stone-700" aria-label="關閉後台">✕</button>
     </div>
 
-    <form onsubmit="saveCmsConfig(event)" class="p-6 space-y-5 flex-1 overflow-y-auto">
-      <div class="space-y-1.5">
-        <label for="cms-tag-input" class="text-xs font-medium text-stone-600">導航列徽章公告文字</label>
-        <input type="text" id="cms-tag-input" autocomplete="off" placeholder="未設定（留空則不顯示）" class="w-full px-3 py-2 text-sm rounded-lg border border-stone-200 focus:outline-none focus:border-stone-900" />
+    <form onsubmit="saveCmsConfig(event)" class="p-6 space-y-6 flex-1 overflow-y-auto">
+      <div class="space-y-4">
+        <div class="space-y-1.5">
+          <label for="cms-tag-input" class="text-xs font-medium text-stone-600">導航列徽章公告文字</label>
+          <input type="text" id="cms-tag-input" autocomplete="off" placeholder="未設定（留空則不顯示）" class="w-full px-3 py-2 text-sm rounded-lg border border-stone-200 focus:outline-none focus:border-stone-900" />
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="cms-announcement-input" class="text-xs font-medium text-stone-600">頁尾自訂公告文字</label>
+          <input type="text" id="cms-announcement-input" autocomplete="off" placeholder="未設定（留空則不顯示）" class="w-full px-3 py-2 text-sm rounded-lg border border-stone-200 focus:outline-none focus:border-stone-900" />
+        </div>
       </div>
 
-      <div class="space-y-1.5">
-        <label for="cms-announcement-input" class="text-xs font-medium text-stone-600">頁尾自訂公告文字</label>
-        <input type="text" id="cms-announcement-input" autocomplete="off" placeholder="未設定（留空則不顯示）" class="w-full px-3 py-2 text-sm rounded-lg border border-stone-200 focus:outline-none focus:border-stone-900" />
+      <!-- 團隊介紹動態新增區塊 -->
+      <div class="pt-4 border-t border-stone-200 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-stone-900">團隊介紹欄位管理（標題與內文）</span>
+          <button type="button" onclick="addAdminTeamBlock()" class="tactile-btn px-3 py-1.5 rounded-lg border border-stone-300 bg-white text-xs text-stone-800 hover:border-stone-900">
+            + 新增標題與內文
+          </button>
+        </div>
+        <div id="admin-team-blocks-list" class="space-y-3"></div>
       </div>
 
-      <div class="pt-4 space-y-2.5">
-        <button type="submit" class="tactile-btn w-full py-2.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium shadow-xs">
+      <!-- 表單回饋逐筆管理 (單筆刪除) -->
+      <div class="pt-4 border-t border-stone-200 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-stone-900">表單回饋管理（可逐筆刪除）</span>
+          <span id="admin-survey-count" class="text-xs font-mono text-stone-500">共 0 筆</span>
+        </div>
+        <div id="admin-survey-list" class="space-y-2 max-h-60 overflow-y-auto pr-0.5"></div>
+      </div>
+
+      <!-- 操作按鈕 -->
+      <div class="pt-4 border-t border-stone-200 space-y-2.5">
+        <button type="submit" class="tactile-btn w-full py-2.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium">
           儲存並即時生效
         </button>
-        <button type="button" onclick="clearAllCmsFields()" class="tactile-btn w-full py-2 rounded-lg border border-stone-200 hover:border-stone-400 text-stone-600 hover:text-stone-900 bg-white text-xs font-medium">
-          一鍵清空所有欄位（全部留空）
-        </button>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="clearAllCmsFields()" class="tactile-btn py-2 rounded-lg border border-stone-200 hover:border-stone-400 text-stone-600 bg-white text-xs font-medium">
+            清空後台欄位
+          </button>
+          <button type="button" onclick="clearSurveyAnalyticsData()" class="tactile-btn py-2 rounded-lg border border-stone-200 hover:border-[#D93829] text-stone-600 hover:text-[#D93829] bg-white text-xs font-medium">
+            清空表單數據
+          </button>
+        </div>
       </div>
     </form>
   </aside>
 
-  <!-- 11. Toast 輕量提示 (Toast Box) -->
+  <!-- Toast 輕量提示 -->
   <div id="toast-box" class="fixed bottom-6 right-6 z-50 px-4 py-3 rounded-xl bg-stone-900 text-white text-xs font-medium shadow-lg transition-[transform,opacity] duration-300 translate-y-16 opacity-0 flex items-center gap-2">
     <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
     <span id="toast-msg">提示訊息</span>
