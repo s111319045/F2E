@@ -913,53 +913,85 @@
   }
 
   // ==========================================
-  // 7. 第四頁：團隊介紹（後台動態新增標題與內文）
+  // 7. 第四頁：團隊介紹（同行條列 + 後台動態成員與自訂小欄位）
   // ==========================================
+  function createDefaultTeamMember() {
+    return {
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      fields: [
+        { label: '職位', value: '' },
+        { label: '姓名', value: '' },
+        { label: '學號', value: '' },
+        { label: '介紹', value: '' }
+      ]
+    };
+  }
+
+  function normalizeTeamMember(raw) {
+    if (raw && Array.isArray(raw.fields)) {
+      return {
+        id: raw.id || Date.now(),
+        fields: raw.fields.map(f => ({
+          label: String(f.label || ''),
+          value: String(f.value || '')
+        }))
+      };
+    }
+    // 兼容舊版 { title, content } 格式
+    if (raw && (raw.title || raw.content)) {
+      return {
+        id: raw.id || Date.now(),
+        fields: [
+          { label: '職位', value: '' },
+          { label: '姓名', value: String(raw.title || '') },
+          { label: '學號', value: '' },
+          { label: '介紹', value: String(raw.content || '') }
+        ]
+      };
+    }
+    return createDefaultTeamMember();
+  }
+
   function renderTeamPage() {
     const container = document.getElementById('team-content-container');
     if (!container) return;
 
-    const validBlocks = (state.teamBlocks || []).filter(b => (b.title && b.title.trim()) || (b.content && b.content.trim()));
+    const validMembers = (state.teamBlocks || [])
+      .map(normalizeTeamMember)
+      .map(m => ({
+        id: m.id,
+        fields: m.fields.filter(f => (f.label && f.label.trim()) && (f.value && f.value.trim()))
+      }))
+      .filter(m => m.fields.length > 0);
 
-    if (validBlocks.length === 0) {
+    if (validMembers.length === 0) {
       container.innerHTML = `
-        <div class="paper-card p-10 sm:p-12 text-center space-y-4">
-          <div class="w-10 h-10 rounded-full bg-stone-100 text-stone-500 mx-auto flex items-center justify-center">
-            <i data-lucide="file-text" class="w-5 h-5"></i>
-          </div>
-          <div class="space-y-1.5">
-            <h3 class="text-lg font-bold text-stone-900">團隊介紹尚未填寫</h3>
-            <p class="text-sm text-stone-500 max-w-md mx-auto">
-              此頁面預設保持空白。請從頁尾「後台管理」或下方按鈕登入微後台，即可自由新增多組標題與內文欄位。
-            </p>
-          </div>
-          <div class="pt-2">
-            <button type="button" onclick="requestAdminAccess()" class="tactile-btn px-5 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium">
-              開啟微後台新增內容
-            </button>
-          </div>
+        <div class="paper-card py-14 px-6 text-center">
+          <span class="text-sm text-stone-500">無</span>
         </div>
       `;
-      if (window.lucide) window.lucide.createIcons();
       return;
     }
 
     container.innerHTML = `
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        ${validBlocks.map((b, i) => `
-          <article class="paper-card p-7 sm:p-8 space-y-3 team-prose">
-            <div class="flex items-center justify-between">
-              <h3 class="text-xl font-bold text-stone-900">${escapeHtml(b.title || '未命名標題')}</h3>
-              <span class="font-mono text-xs text-stone-400">0${i + 1}</span>
-            </div>
-            <p class="text-sm sm:text-base text-stone-600 leading-relaxed whitespace-pre-line">${escapeHtml(b.content || '')}</p>
+        ${validMembers.map(member => `
+          <article class="paper-card p-7 sm:p-8 team-prose">
+            <dl class="space-y-3">
+              ${member.fields.map(f => `
+                <div class="flex items-baseline gap-4 text-sm sm:text-base">
+                  <dt class="w-16 sm:w-20 shrink-0 text-stone-500 font-medium">${escapeHtml(f.label)}</dt>
+                  <dd class="text-stone-900 leading-relaxed whitespace-pre-line min-w-0 flex-1">${escapeHtml(f.value)}</dd>
+                </div>
+              `).join('')}
+            </dl>
           </article>
         `).join('')}
       </div>
     `;
   }
 
-  // 後台動態欄位管理
+  // 後台動態成員與小欄位管理
   let draftTeamBlocks = [];
 
   function renderAdminTeamEditor() {
@@ -967,26 +999,38 @@
     if (!listEl) return;
 
     if (draftTeamBlocks.length === 0) {
-      draftTeamBlocks = [{ id: Date.now(), title: '', content: '' }];
+      draftTeamBlocks = [createDefaultTeamMember()];
     }
 
-    listEl.innerHTML = draftTeamBlocks.map((block, index) => `
+    listEl.innerHTML = draftTeamBlocks.map((member, mIdx) => `
       <div class="p-3.5 rounded-xl border border-stone-200 bg-stone-50 space-y-2.5">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-mono text-stone-500">區塊 #${index + 1}</span>
-          <button type="button" onclick="removeAdminTeamBlock(${index})" class="text-xs text-stone-400 hover:text-[#D93829]" title="刪除此區塊">
-            刪除 ✕
+        <div class="flex items-center justify-between pb-1 border-b border-stone-200/80">
+          <span class="text-xs font-mono text-stone-500">成員 #${mIdx + 1}</span>
+          <button type="button" onclick="removeAdminTeamBlock(${mIdx})" class="text-xs text-stone-400 hover:text-[#D93829]" title="刪除此成員">
+            刪除成員 ✕
           </button>
         </div>
-        <input type="text" value="${escapeHtml(block.title)}" oninput="updateAdminTeamBlock(${index}, 'title', this.value)" placeholder="輸入標題（留空不顯示）" class="w-full px-3 py-2 text-sm rounded-lg border border-stone-200 bg-white focus:outline-none focus:border-stone-900" />
-        <textarea rows="3" oninput="updateAdminTeamBlock(${index}, 'content', this.value)" placeholder="輸入內文描述..." class="w-full px-3 py-2 text-sm rounded-lg border border-stone-200 bg-white focus:outline-none focus:border-stone-900 resize-none">${escapeHtml(block.content)}</textarea>
+        <div class="space-y-2">
+          ${member.fields.map((f, fIdx) => `
+            <div class="flex items-center gap-2">
+              <input type="text" value="${escapeHtml(f.label)}" oninput="updateAdminTeamField(${mIdx}, ${fIdx}, 'label', this.value)" placeholder="欄位名" aria-label="小欄位名稱" class="w-20 sm:w-24 shrink-0 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-stone-200 bg-white focus:outline-none focus:border-stone-900" />
+              <input type="text" value="${escapeHtml(f.value)}" oninput="updateAdminTeamField(${mIdx}, ${fIdx}, 'value', this.value)" placeholder="輸入內容..." aria-label="小欄位內容" class="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-lg border border-stone-200 bg-white focus:outline-none focus:border-stone-900" />
+              <button type="button" onclick="removeAdminTeamField(${mIdx}, ${fIdx})" class="shrink-0 px-1.5 py-1 text-xs text-stone-400 hover:text-[#D93829]" title="刪除此小欄位" aria-label="刪除此小欄位">✕</button>
+            </div>
+          `).join('')}
+        </div>
+        <div class="pt-1">
+          <button type="button" onclick="addAdminTeamField(${mIdx})" class="tactile-btn px-2.5 py-1 rounded-md border border-dashed border-stone-300 bg-white text-xs text-stone-600 hover:text-stone-900 hover:border-stone-500">
+            + 新增小欄位
+          </button>
+        </div>
       </div>
     `).join('');
   }
 
   window.addAdminTeamBlock = function () {
     playClickSound();
-    draftTeamBlocks.push({ id: Date.now(), title: '', content: '' });
+    draftTeamBlocks.push(createDefaultTeamMember());
     renderAdminTeamEditor();
   };
 
@@ -994,14 +1038,33 @@
     playClickSound();
     draftTeamBlocks.splice(index, 1);
     if (draftTeamBlocks.length === 0) {
-      draftTeamBlocks.push({ id: Date.now(), title: '', content: '' });
+      draftTeamBlocks.push(createDefaultTeamMember());
     }
     renderAdminTeamEditor();
   };
 
-  window.updateAdminTeamBlock = function (index, field, val) {
-    if (draftTeamBlocks[index]) {
-      draftTeamBlocks[index][field] = val;
+  window.addAdminTeamField = function (memberIdx) {
+    playClickSound();
+    if (draftTeamBlocks[memberIdx]) {
+      draftTeamBlocks[memberIdx].fields.push({ label: '', value: '' });
+      renderAdminTeamEditor();
+    }
+  };
+
+  window.removeAdminTeamField = function (memberIdx, fieldIdx) {
+    playClickSound();
+    if (draftTeamBlocks[memberIdx]) {
+      draftTeamBlocks[memberIdx].fields.splice(fieldIdx, 1);
+      if (draftTeamBlocks[memberIdx].fields.length === 0) {
+        draftTeamBlocks[memberIdx].fields.push({ label: '', value: '' });
+      }
+      renderAdminTeamEditor();
+    }
+  };
+
+  window.updateAdminTeamField = function (memberIdx, fieldIdx, key, val) {
+    if (draftTeamBlocks[memberIdx] && draftTeamBlocks[memberIdx].fields[fieldIdx]) {
+      draftTeamBlocks[memberIdx].fields[fieldIdx][key] = val;
     }
   };
 
@@ -1154,8 +1217,8 @@
       if (annInput) annInput.value = state.cms.announcement || '';
 
       draftTeamBlocks = (state.teamBlocks && state.teamBlocks.length > 0)
-        ? JSON.parse(JSON.stringify(state.teamBlocks))
-        : [{ id: Date.now(), title: '', content: '' }];
+        ? state.teamBlocks.map(m => JSON.parse(JSON.stringify(normalizeTeamMember(m))))
+        : [createDefaultTeamMember()];
       renderAdminTeamEditor();
       renderAdminSurveyList();
     }
@@ -1226,8 +1289,13 @@
     state.cms.tag = tagInput ? tagInput.value.trim() : '';
     state.cms.announcement = annInput ? annInput.value.trim() : '';
     state.teamBlocks = draftTeamBlocks
-      .map(b => ({ id: b.id, title: (b.title || '').trim(), content: (b.content || '').trim() }))
-      .filter(b => b.title || b.content);
+      .map(m => ({
+        id: m.id,
+        fields: (m.fields || [])
+          .map(f => ({ label: (f.label || '').trim(), value: (f.value || '').trim() }))
+          .filter(f => f.label || f.value)
+      }))
+      .filter(m => m.fields.some(f => f.value));
 
     saveCurrentState();
     renderCmsView();
@@ -1274,7 +1342,7 @@
     playClickSound();
     state.cms = { tag: '', announcement: '' };
     state.teamBlocks = [];
-    draftTeamBlocks = [{ id: Date.now(), title: '', content: '' }];
+    draftTeamBlocks = [createDefaultTeamMember()];
     saveCurrentState();
     renderCmsView();
     renderTeamPage();

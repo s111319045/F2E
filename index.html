@@ -685,21 +685,18 @@
     </div>
 
     <!-- ====================================================== -->
-    <!-- 分頁 4：團隊介紹 (預設空白，由微後台動態新增標題與內文)     -->
+    <!-- 分頁 4：團隊介紹 (預設顯示「無」，由微後台動態編輯)         -->
     <!-- ====================================================== -->
     <div id="page-team" class="page-view">
       <section class="py-12 sm:py-16 px-4 sm:px-6 max-w-6xl mx-auto space-y-8">
-        <div class="max-w-2xl space-y-1.5">
+        <div class="max-w-2xl">
           <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 tracking-tight">
             團隊介紹
           </h1>
-          <p class="text-sm sm:text-base text-stone-600">
-            透過網站微後台自由編輯與新增多組標題與內文區塊。
-          </p>
         </div>
 
         <div id="team-content-container">
-          <!-- 由 main.js 依後台設定動態渲染，預設空白 -->
+          <!-- 由 main.js 依後台設定動態渲染，無成員時顯示「無」 -->
         </div>
       </section>
     </div>
@@ -942,12 +939,12 @@
         </div>
       </div>
 
-      <!-- 團隊介紹動態新增區塊 -->
+      <!-- 團隊成員管理 (預設職位/姓名/學號/介紹 + 可編輯小欄位) -->
       <div class="pt-4 border-t border-stone-200 space-y-3">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-stone-900">團隊介紹欄位管理（標題與內文）</span>
+          <span class="text-xs font-bold text-stone-900">團隊成員管理</span>
           <button type="button" onclick="addAdminTeamBlock()" class="tactile-btn px-3 py-1.5 rounded-lg border border-stone-300 bg-white text-xs text-stone-800 hover:border-stone-900">
-            + 新增標題與內文
+            + 新增成員
           </button>
         </div>
         <div id="admin-team-blocks-list" class="space-y-3"></div>
