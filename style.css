@@ -233,20 +233,45 @@ html.night-ambient :focus-visible {
   transition: none;
 }
 
-/* 手機版分頁列 */
+/* 手機版底部 App 風格導航列 */
+.mobile-bottom-nav {
+  background-color: rgba(246, 245, 240, 0.94);
+  border-top: 1px solid var(--color-paper-border);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 .mobile-nav-tab {
-  white-space: nowrap;
-  padding: 6px 12px;
-  border-radius: 9999px;
-  font-size: 13px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 8px 4px;
+  font-size: 12px;
   font-weight: 500;
-  color: var(--color-ink-secondary);
-  transition: background-color 0.18s ease, color 0.18s ease;
+  color: var(--color-ink-muted);
+  transition: color 0.18s ease;
 }
 
 .mobile-nav-tab.is-active {
-  background-color: var(--color-ink);
-  color: #FFFFFF;
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+.mobile-nav-sliding-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 2px;
+  border-radius: 2px;
+  background-color: var(--color-accent);
+  pointer-events: none;
+  opacity: 0;
+  transition: left 0.82s cubic-bezier(0.22, 1, 0.36, 1), width 0.82s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
 }
 
 /* ======================================================== */
@@ -286,13 +311,17 @@ html.night-ambient .nav-tab.is-active {
   color: #FFFFFF !important;
 }
 
+html.night-ambient .mobile-bottom-nav {
+  background-color: rgba(44, 42, 39, 0.96) !important;
+  border-color: #4D4943 !important;
+}
+
 html.night-ambient .mobile-nav-tab {
-  color: #D5D0C5;
+  color: #BBB6AA;
 }
 
 html.night-ambient .mobile-nav-tab.is-active {
-  background-color: #F5F3EC;
-  color: #1A1918;
+  color: #F06254;
 }
 
 html.night-ambient #scenarios,
@@ -802,6 +831,7 @@ html.night-ambient .epd-screen.epd-night .note-author-default {
   .editorial-mask-text,
   .scroll-stagger-item,
   .nav-sliding-indicator,
+  .mobile-nav-sliding-indicator,
   .analytics-bar-fill {
     transition: none !important;
     transform: none !important;
