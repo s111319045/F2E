@@ -57,12 +57,13 @@
       </a>
 
       <!-- 桌機五分頁選單 -->
-      <nav aria-label="主導航" class="hidden md:flex items-center gap-7 text-sm">
+      <nav id="desktop-nav" aria-label="主導航" class="relative hidden md:flex items-center gap-7 text-sm">
         <a href="#home" data-page-link="home" onclick="switchPage('home'); return false;" class="nav-tab is-active">主頁</a>
         <a href="#interactive" data-page-link="interactive" onclick="switchPage('interactive'); return false;" class="nav-tab">互動</a>
         <a href="#analytics" data-page-link="analytics" onclick="switchPage('analytics'); return false;" class="nav-tab">回饋分析</a>
         <a href="#team" data-page-link="team" onclick="switchPage('team'); return false;" class="nav-tab">團隊介紹</a>
         <a href="#survey" data-page-link="survey" onclick="switchPage('survey'); return false;" class="nav-tab">表單</a>
+        <span id="nav-sliding-indicator" class="nav-sliding-indicator" aria-hidden="true"></span>
       </nav>
 
       <!-- 右側工具鈕 -->
@@ -104,7 +105,8 @@
 
           <div class="lg:col-span-6 space-y-6 text-left">
             <h1 class="text-3xl sm:text-4xl lg:text-5xl font-bold text-stone-900 tracking-tight leading-tight">
-              無聲的默契，<br />剛剛好的距離。
+              <span class="editorial-mask-line"><span class="editorial-mask-text">無聲的默契，</span></span>
+              <span class="editorial-mask-line"><span class="editorial-mask-text">剛剛好的距離。</span></span>
             </h1>
 
             <p class="text-base sm:text-lg text-stone-600 leading-relaxed max-w-lg">
@@ -190,7 +192,7 @@
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <article class="paper-card p-7 sm:p-8 flex flex-col justify-between space-y-6">
+            <article class="scroll-stagger-item paper-card p-7 sm:p-8 flex flex-col justify-between space-y-6" style="--stagger-delay: 0ms;">
               <div class="space-y-3">
                 <div class="flex items-center text-stone-500">
                   <i data-lucide="shield" class="w-5 h-5 text-stone-800"></i>
@@ -205,7 +207,7 @@
               </div>
             </article>
 
-            <article class="paper-card p-7 sm:p-8 flex flex-col justify-between space-y-6">
+            <article class="scroll-stagger-item paper-card p-7 sm:p-8 flex flex-col justify-between space-y-6" style="--stagger-delay: 100ms;">
               <div class="space-y-3">
                 <div class="flex items-center text-stone-500">
                   <i data-lucide="shopping-bag" class="w-5 h-5 text-stone-800"></i>
@@ -233,19 +235,19 @@
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            <article class="paper-card p-6 space-y-2">
+            <article class="scroll-stagger-item paper-card p-6 space-y-2" style="--stagger-delay: 0ms;">
               <div class="text-xl font-bold text-stone-900">7.5" E-Ink</div>
               <p class="text-xs sm:text-sm text-stone-600">800×480 雙色水墨屏，漫反射無刺眼背光</p>
             </article>
-            <article class="paper-card p-6 space-y-2">
+            <article class="scroll-stagger-item paper-card p-6 space-y-2" style="--stagger-delay: 80ms;">
               <div class="text-xl font-bold text-stone-900">ESP32-S3</div>
               <p class="text-xs sm:text-sm text-stone-600">雙核心低功耗微處理器，支援深度睡眠模式</p>
             </article>
-            <article class="paper-card p-6 space-y-2">
+            <article class="scroll-stagger-item paper-card p-6 space-y-2" style="--stagger-delay: 160ms;">
               <div class="text-xl font-bold text-stone-900">180 天續航</div>
               <p class="text-xs sm:text-sm text-stone-600">2000mAh 鋰電池，每日微刷新 15 次免充電</p>
             </article>
-            <article class="paper-card p-6 space-y-2">
+            <article class="scroll-stagger-item paper-card p-6 space-y-2" style="--stagger-delay: 240ms;">
               <div class="text-xl font-bold text-stone-900">MQTT / BLE</div>
               <p class="text-xs sm:text-sm text-stone-600">輕量級物聯網協定，室內無縫自動配對同步</p>
             </article>
@@ -263,7 +265,7 @@
         <!-- 標題 -->
         <div class="max-w-2xl space-y-1.5">
           <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 tracking-tight">
-            Synk.paper 同步板互動體驗
+            <span class="editorial-mask-line"><span class="editorial-mask-text">Synk.paper 同步板互動體驗</span></span>
           </h1>
           <p class="text-sm sm:text-base text-stone-600">
             自由切換三種顯示模式，親手操作 3:2 雙色電子紙看板。
@@ -515,17 +517,13 @@
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div class="space-y-1.5">
             <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 tracking-tight">
-              用戶回饋數據分析
+              <span class="editorial-mask-line"><span class="editorial-mask-text">用戶回饋數據分析</span></span>
             </h1>
             <p class="text-sm sm:text-base text-stone-600">
               訪客於「表單」頁同意並送出問卷後，數據將即時匯入下方統計圖表。
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-3 self-start sm:self-auto">
-            <div id="analytics-cloud-status" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-stone-200 text-xs text-stone-600">
-              <span class="w-2 h-2 rounded-full bg-stone-400"></span>
-              <span>連線雲端中...</span>
-            </div>
             <button type="button" onclick="switchPage('survey')" class="tactile-btn px-4 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium">
               前往填寫表單
             </button>
@@ -575,6 +573,15 @@
           </div>
         </div>
 
+        <!-- 常見居住困擾複選統計 -->
+        <div class="paper-card p-6 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-base font-bold text-stone-900">常見居住困擾分布</h2>
+            <span class="text-xs text-stone-400">可複選統計</span>
+          </div>
+          <div id="chart-troubles" class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3.5"></div>
+        </div>
+
         <!-- 意見回饋清單 (僅在有填寫意見回饋時顯示，完整逐筆紀錄於後台查看) -->
         <div id="analytics-feedback-card" class="hidden paper-card p-6 space-y-3">
           <h2 class="text-base font-bold text-stone-900">匿名意見回饋</h2>
@@ -590,7 +597,7 @@
       <section class="py-12 sm:py-16 px-4 sm:px-6 max-w-6xl mx-auto space-y-8">
         <div class="max-w-2xl">
           <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 tracking-tight">
-            團隊介紹
+            <span class="editorial-mask-line"><span class="editorial-mask-text">團隊介紹</span></span>
           </h1>
         </div>
 
@@ -607,7 +614,7 @@
       <section class="py-12 sm:py-16 px-4 sm:px-6 max-w-3xl mx-auto space-y-8">
         <div class="space-y-1.5">
           <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 tracking-tight">
-            合租生活體驗表單
+            <span class="editorial-mask-line"><span class="editorial-mask-text">合租生活體驗表單</span></span>
           </h1>
           <p class="text-sm sm:text-base text-stone-600">
             您的匿名回饋將協助我們更了解不同居住型態的需求，並同步呈現在「回饋分析」頁面。
@@ -714,6 +721,44 @@
                 <input type="radio" name="survey-gender" value="其他" class="accent-[#D93829]" />
                 <span>其他</span>
               </label>
+            </div>
+          </fieldset>
+
+          <!-- 題目 4：居住困擾（可複選） -->
+          <fieldset class="space-y-3">
+            <legend class="text-sm font-bold text-stone-900">4. 平常居住時，有遇過這些小困擾嗎？（可複選）</legend>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <label class="survey-option-card cursor-pointer p-3.5 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2.5 sm:col-span-2">
+                <input type="checkbox" name="survey-troubles" value="目前住得很順，沒什麼困擾" onchange="handleTroubleChange(this)" class="accent-[#D93829] shrink-0" />
+                <span>目前住得很順，沒什麼困擾</span>
+              </label>
+              <label class="survey-option-card cursor-pointer p-3.5 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2.5">
+                <input type="checkbox" name="survey-troubles" value="想安靜休息，不好意思開口" onchange="handleTroubleChange(this)" class="accent-[#D93829] shrink-0" />
+                <span>想安靜休息，不好意思開口</span>
+              </label>
+              <label class="survey-option-card cursor-pointer p-3.5 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2.5">
+                <input type="checkbox" name="survey-troubles" value="不確定對方在不在或忙不忙" onchange="handleTroubleChange(this)" class="accent-[#D93829] shrink-0" />
+                <span>不確定對方在不在或忙不忙</span>
+              </label>
+              <label class="survey-option-card cursor-pointer p-3.5 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2.5">
+                <input type="checkbox" name="survey-troubles" value="日用品沒了常沒人發現" onchange="handleTroubleChange(this)" class="accent-[#D93829] shrink-0" />
+                <span>日用品沒了常沒人發現</span>
+              </label>
+              <label class="survey-option-card cursor-pointer p-3.5 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2.5">
+                <input type="checkbox" name="survey-troubles" value="家事或瑣事容易忘記交代" onchange="handleTroubleChange(this)" class="accent-[#D93829] shrink-0" />
+                <span>家事或瑣事容易忘記交代</span>
+              </label>
+              <label class="survey-option-card cursor-pointer p-3.5 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2.5">
+                <input type="checkbox" name="survey-troubles" value="不想一直看手機回訊息" onchange="handleTroubleChange(this)" class="accent-[#D93829] shrink-0" />
+                <span>不想一直看手機回訊息</span>
+              </label>
+              <label class="survey-option-card cursor-pointer p-3.5 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2.5">
+                <input type="checkbox" name="survey-troubles" value="其他" onchange="handleTroubleChange(this)" class="accent-[#D93829] shrink-0" />
+                <span>其他：</span>
+              </label>
+            </div>
+            <div id="survey-trouble-other-wrap" class="hidden pt-1">
+              <input type="text" id="survey-trouble-other" maxlength="100" placeholder="請簡短填寫其他困擾（限 100 字內）..." class="w-full px-3 py-2 text-sm rounded-lg border border-stone-200 bg-white focus:outline-none focus:border-stone-900" />
             </div>
           </fieldset>
 

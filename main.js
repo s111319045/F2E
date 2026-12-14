@@ -76,20 +76,9 @@
   let auth = null;
   let firebaseConnected = false;
 
-  function updateCloudStatusBadge(connected, label) {
-    const el = document.getElementById('analytics-cloud-status');
-    if (!el) return;
-    if (connected) {
-      el.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>${escapeHtml(label || '雲端即時同步中')}</span>`;
-    } else {
-      el.innerHTML = `<span class="w-2 h-2 rounded-full bg-stone-400"></span><span>${escapeHtml(label || '本地暫存模式')}</span>`;
-    }
-  }
-
   function initFirebaseCloud() {
     try {
       if (typeof window.firebase === 'undefined' || !window.firebase.firestore) {
-        updateCloudStatusBadge(false, '離線模式（僅本地暫存）');
         return;
       }
       if (!window.firebase.apps.length) {
@@ -104,7 +93,6 @@
         .onSnapshot(
           (snapshot) => {
             firebaseConnected = true;
-            updateCloudStatusBadge(true, 'Firebase 雲端即時同步中');
             const remoteList = [];
             snapshot.forEach((doc) => {
               const d = doc.data();
@@ -113,6 +101,8 @@
                 living: d.living || '',
                 age: d.age || '',
                 gender: d.gender || '',
+                troubles: Array.isArray(d.troubles) ? d.troubles : [],
+                troubleOther: d.troubleOther || '',
                 comment: d.comment || '',
                 timestamp: d.timestamp || ''
               });
@@ -124,7 +114,6 @@
           },
           (err) => {
             console.warn('Firestore survey listener error:', err);
-            updateCloudStatusBadge(false, '雲端連線受限（請檢查 Firestore 規則）');
           }
         );
 
@@ -155,7 +144,6 @@
         );
     } catch (e) {
       console.warn('Firebase init fallback to local:', e);
-      updateCloudStatusBadge(false, '本地暫存模式');
     }
   }
 
@@ -257,10 +245,96 @@
   }
 
   // ==========================================
-  // 2. 五分頁路由切換系統 (Hash Router)
+  // 2. 五分頁路由切換系統 (Hash Router) 與動態引擎
   // ==========================================
   const VALID_PAGES = ['home', 'interactive', 'analytics', 'team', 'survey'];
+  const prefersReducedMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let currentPage = 'home';
+
+  // 4. 導航朱紅底線滑動追蹤
+  function updateSlidingNavIndicator() {
+    const nav = document.getElementById('desktop-nav');
+    const indicator = document.getElementById('nav-sliding-indicator');
+    if (!nav || !indicator) return;
+    const activeTab = nav.querySelector('.nav-tab.is-active');
+    if (!activeTab) {
+      indicator.style.opacity = '0';
+      return;
+    }
+    const navRect = nav.getBoundingClientRect();
+    const tabRect = activeTab.getBoundingClientRect();
+    if (tabRect.width === 0) return;
+    indicator.style.left = `${tabRect.left - navRect.left}px`;
+    indicator.style.width = `${tabRect.width}px`;
+    indicator.style.opacity = '1';
+  }
+
+  // 1. 主標題落紙浮現 (Editorial Mask Reveal)
+  function triggerEditorialReveal(pageId) {
+    if (prefersReducedMotion()) return;
+    const pageEl = document.getElementById(`page-${pageId}`);
+    if (!pageEl) return;
+    const targets = pageEl.querySelectorAll('.editorial-mask-text');
+    if (!targets.length) return;
+    targets.forEach(el => el.classList.add('is-pre-reveal'));
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        targets.forEach((el, idx) => {
+          setTimeout(() => el.classList.remove('is-pre-reveal'), idx * 100);
+        });
+      });
+    });
+  }
+
+  // 2. 卡片依序錯落進場 (以父層群組觸發，確保每張卡片穩定間隔 140ms 依序浮現)
+  function initScrollStagger() {
+    const items = Array.from(document.querySelectorAll('.scroll-stagger-item'));
+    if (!items.length) return;
+    if (prefersReducedMotion() || typeof IntersectionObserver === 'undefined') {
+      items.forEach(el => el.classList.add('is-revealed'));
+      return;
+    }
+
+    const groups = new Map();
+    items.forEach(el => {
+      const parent = el.parentElement;
+      if (!groups.has(parent)) groups.set(parent, []);
+      groups.get(parent).push(el);
+    });
+
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          const groupItems = groups.get(entry.target) || [];
+          groupItems.forEach((card, idx) => {
+            setTimeout(() => card.classList.add('is-revealed'), idx * 140);
+          });
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { rootMargin: '0px 0px -30% 0px', threshold: 0.1 });
+
+    groups.forEach((_, parent) => {
+      if (parent) observer.observe(parent);
+    });
+  }
+
+  // 3. 數據平滑計數跳動 (Tabular Count-Up)
+  function animateCountUp(el, targetVal, suffix = '', duration = 680) {
+    if (!el) return;
+    if (prefersReducedMotion() || targetVal === 0) {
+      el.textContent = `${targetVal}${suffix}`;
+      return;
+    }
+    const start = performance.now();
+    function tick(now) {
+      const p = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = `${Math.round(eased * targetVal)}${suffix}`;
+      if (p < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
 
   window.switchPage = function (pageId, opts) {
     const target = VALID_PAGES.includes(pageId) ? pageId : 'home';
@@ -287,6 +361,9 @@
       }
     });
 
+    requestAnimationFrame(updateSlidingNavIndicator);
+    triggerEditorialReveal(target);
+
     if (target === 'interactive') {
       if (subMode) {
         switchInteractiveMode(subMode, true);
@@ -296,7 +373,7 @@
     }
 
     if (target === 'analytics') {
-      renderAnalytics();
+      renderAnalytics(true);
     }
 
     if (target === 'team') {
@@ -768,8 +845,72 @@
   const LIVING_OPTIONS = ['與室友合租', '學生宿舍', '獨居租屋', '與家人同住'];
   const AGE_OPTIONS = ['18 歲以下', '18 至 24 歲', '25 至 34 歲', '35 至 44 歲', '45 歲以上'];
   const GENDER_OPTIONS = ['男', '女', '其他'];
+  const TROUBLE_OPTIONS = [
+    '目前住得很順，沒什麼困擾',
+    '想安靜休息，不好意思開口',
+    '不確定對方在不在或忙不忙',
+    '日用品沒了常沒人發現',
+    '家事或瑣事容易忘記交代',
+    '不想一直看手機回訊息',
+    '其他'
+  ];
 
-  function renderBarGroup(containerId, options, responses, field) {
+  function renderTroubleBarGroup(containerId, responses, animate) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+
+    const validResponses = responses.filter(r => Array.isArray(r.troubles) && r.troubles.length > 0);
+    const total = validResponses.length;
+    if (total === 0) {
+      el.innerHTML = `<div class="py-6 text-center text-xs text-stone-400">尚無回饋資料</div>`;
+      return;
+    }
+
+    const counts = TROUBLE_OPTIONS.map(opt => ({
+      label: opt,
+      count: validResponses.filter(r => r.troubles.includes(opt)).length
+    }));
+    const maxCount = Math.max(...counts.map(c => c.count), 1);
+    const shouldAnim = Boolean(animate) && !prefersReducedMotion();
+
+    el.innerHTML = counts.map(item => {
+      const pct = Math.round((item.count / total) * 100);
+      const isTop = item.count > 0 && item.count === maxCount;
+      const barColor = isTop ? 'bg-[#D93829]' : 'bg-stone-700';
+      return `
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs gap-2">
+            <span class="text-stone-700 font-medium">${escapeHtml(item.label)}</span>
+            <span class="font-mono tabular-nums text-stone-500 shrink-0">${item.count} 人 (<span class="analytics-pct-num" data-pct-target="${pct}">${shouldAnim ? 0 : pct}</span>%)</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-stone-200 overflow-hidden">
+            <div class="analytics-bar-fill ${shouldAnim ? 'is-bar-reset' : ''} h-full w-full rounded-full ${barColor}" data-bar-scale="${pct / 100}" style="transform: scaleX(${shouldAnim ? 0 : pct / 100});"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    if (shouldAnim) {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          const bars = el.querySelectorAll('.analytics-bar-fill');
+          const pctEls = el.querySelectorAll('.analytics-pct-num');
+          bars.forEach((bar, idx) => {
+            setTimeout(() => {
+              bar.classList.remove('is-bar-reset');
+              bar.style.transform = `scaleX(${bar.dataset.barScale})`;
+            }, idx * 75);
+          });
+          pctEls.forEach((pEl, idx) => {
+            const targetPct = parseInt(pEl.dataset.pctTarget || '0', 10);
+            setTimeout(() => animateCountUp(pEl, targetPct, '', 640), idx * 75);
+          });
+        });
+      });
+    }
+  }
+
+  function renderBarGroup(containerId, options, responses, field, animate) {
     const el = document.getElementById(containerId);
     if (!el) return;
 
@@ -784,6 +925,7 @@
       count: responses.filter(r => r[field] === opt).length
     }));
     const maxCount = Math.max(...counts.map(c => c.count), 1);
+    const shouldAnim = Boolean(animate) && !prefersReducedMotion();
 
     el.innerHTML = counts.map(item => {
       const pct = Math.round((item.count / total) * 100);
@@ -793,14 +935,33 @@
         <div class="space-y-1.5">
           <div class="flex items-center justify-between text-xs">
             <span class="text-stone-700 font-medium">${escapeHtml(item.label)}</span>
-            <span class="font-mono tabular-nums text-stone-500">${item.count} 筆 (${pct}%)</span>
+            <span class="font-mono tabular-nums text-stone-500">${item.count} 筆 (<span class="analytics-pct-num" data-pct-target="${pct}">${shouldAnim ? 0 : pct}</span>%)</span>
           </div>
           <div class="w-full h-2 rounded-full bg-stone-200 overflow-hidden">
-            <div class="h-full rounded-full ${barColor} transition-transform duration-300 origin-left" style="transform: scaleX(${pct / 100});"></div>
+            <div class="analytics-bar-fill ${shouldAnim ? 'is-bar-reset' : ''} h-full w-full rounded-full ${barColor}" data-bar-scale="${pct / 100}" style="transform: scaleX(${shouldAnim ? 0 : pct / 100});"></div>
           </div>
         </div>
       `;
     }).join('');
+
+    if (shouldAnim) {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          const bars = el.querySelectorAll('.analytics-bar-fill');
+          const pctEls = el.querySelectorAll('.analytics-pct-num');
+          bars.forEach((bar, idx) => {
+            setTimeout(() => {
+              bar.classList.remove('is-bar-reset');
+              bar.style.transform = `scaleX(${bar.dataset.barScale})`;
+            }, idx * 85);
+          });
+          pctEls.forEach((pEl, idx) => {
+            const targetPct = parseInt(pEl.dataset.pctTarget || '0', 10);
+            setTimeout(() => animateCountUp(pEl, targetPct, '', 640), idx * 85);
+          });
+        });
+      });
+    }
   }
 
   function getTopValue(responses, field) {
@@ -812,7 +973,7 @@
     return Object.entries(map).sort((a, b) => b[1] - a[1])[0][0];
   }
 
-  function renderAnalytics() {
+  function renderAnalytics(animate) {
     const list = state.surveyResponses || [];
     const total = list.length;
 
@@ -823,14 +984,21 @@
     const feedbackCard = document.getElementById('analytics-feedback-card');
     const feedbackList = document.getElementById('analytics-feedback-list');
 
-    if (totalEl) totalEl.textContent = String(total);
+    if (totalEl) {
+      if (animate) {
+        animateCountUp(totalEl, total, '', 680);
+      } else {
+        totalEl.textContent = String(total);
+      }
+    }
     if (topLivingEl) topLivingEl.textContent = getTopValue(list, 'living');
     if (topAgeEl) topAgeEl.textContent = getTopValue(list, 'age');
     if (emptyBanner) emptyBanner.classList.toggle('hidden', total > 0);
 
-    renderBarGroup('chart-living', LIVING_OPTIONS, list, 'living');
-    renderBarGroup('chart-age', AGE_OPTIONS, list, 'age');
-    renderBarGroup('chart-gender', GENDER_OPTIONS, list, 'gender');
+    renderBarGroup('chart-living', LIVING_OPTIONS, list, 'living', animate);
+    renderBarGroup('chart-age', AGE_OPTIONS, list, 'age', animate);
+    renderBarGroup('chart-gender', GENDER_OPTIONS, list, 'gender', animate);
+    renderTroubleBarGroup('chart-troubles', list, animate);
 
     const commentedList = list.filter(item => (item.comment || '').trim().length > 0);
     if (feedbackCard) {
@@ -1033,16 +1201,55 @@
     if (stepDeclined) stepDeclined.classList.remove('hidden');
   };
 
+  window.handleTroubleChange = function (changedCb) {
+    playClickSound();
+    const form = document.getElementById('survey-step-form');
+    if (!form) return;
+    const allCbs = Array.from(form.querySelectorAll('input[name="survey-troubles"]'));
+    const exclusiveVal = '目前住得很順，沒什麼困擾';
+
+    if (changedCb.value === exclusiveVal && changedCb.checked) {
+      allCbs.forEach(cb => {
+        if (cb.value !== exclusiveVal) cb.checked = false;
+      });
+    } else if (changedCb.value !== exclusiveVal && changedCb.checked) {
+      const exc = allCbs.find(cb => cb.value === exclusiveVal);
+      if (exc) exc.checked = false;
+    }
+
+    const otherCb = allCbs.find(cb => cb.value === '其他');
+    const otherWrap = document.getElementById('survey-trouble-other-wrap');
+    const otherInput = document.getElementById('survey-trouble-other');
+    if (otherWrap) {
+      const showOther = Boolean(otherCb && otherCb.checked);
+      otherWrap.classList.toggle('hidden', !showOther);
+      if (showOther && otherInput && changedCb.value === '其他') {
+        setTimeout(() => otherInput.focus(), 40);
+      } else if (!showOther && otherInput) {
+        otherInput.value = '';
+      }
+    }
+  };
+
   window.submitSurveyForm = async function (e) {
     e.preventDefault();
     const form = e.target;
     const living = form.querySelector('input[name="survey-living"]:checked')?.value;
     const age = form.querySelector('input[name="survey-age"]:checked')?.value;
     const gender = form.querySelector('input[name="survey-gender"]:checked')?.value;
+    const troubles = Array.from(form.querySelectorAll('input[name="survey-troubles"]:checked')).map(cb => cb.value);
+    const troubleOther = troubles.includes('其他')
+      ? (document.getElementById('survey-trouble-other')?.value || '').trim().slice(0, 100)
+      : '';
     const comment = (document.getElementById('survey-comment')?.value || '').trim();
 
     if (!living || !age || !gender) {
       showToast('請完整填寫居住模式、年齡段與性別三個選擇題');
+      return;
+    }
+
+    if (troubles.length === 0) {
+      showToast('請至少勾選一項居住困擾（或選擇「目前住得很順，沒什麼困擾」）');
       return;
     }
 
@@ -1052,6 +1259,8 @@
       living,
       age,
       gender,
+      troubles,
+      troubleOther,
       comment: comment.slice(0, 300),
       timestamp: new Date().toLocaleString('zh-TW', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }),
       createdAtMs: nowMs
@@ -1074,6 +1283,7 @@
     }
 
     form.reset();
+    document.getElementById('survey-trouble-other-wrap')?.classList.add('hidden');
     document.getElementById('survey-step-form')?.classList.add('hidden');
     document.getElementById('survey-step-thanks')?.classList.remove('hidden');
     showToast(savedToCloud ? '已即時同步至雲端回饋分析' : '已匯入至「回饋分析」數據頁');
@@ -1218,9 +1428,13 @@
       return;
     }
 
-    listEl.innerHTML = responses.map((item, idx) => `
+    listEl.innerHTML = responses.map((item, idx) => {
+      const troubleTags = Array.isArray(item.troubles) && item.troubles.length > 0
+        ? item.troubles.map(t => (t === '其他' && item.troubleOther) ? `其他：${item.troubleOther}` : t)
+        : [];
+      return `
       <div class="p-3 rounded-xl border border-stone-200 bg-stone-50 flex items-start justify-between gap-2 text-xs">
-        <div class="space-y-1 min-w-0">
+        <div class="space-y-1.5 min-w-0">
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="font-mono text-stone-400">#${responses.length - idx}</span>
             <span class="font-medium text-stone-900">${escapeHtml(item.living)}</span>
@@ -1228,13 +1442,15 @@
             <span class="text-stone-600">${escapeHtml(item.gender)}</span>
             <span class="font-mono text-stone-400">${escapeHtml(item.timestamp)}</span>
           </div>
+          ${troubleTags.length > 0 ? `<div class="flex flex-wrap gap-1">${troubleTags.map(tag => `<span class="px-1.5 py-0.5 rounded bg-white border border-stone-200 text-stone-600">${escapeHtml(tag)}</span>`).join('')}</div>` : ''}
           ${item.comment ? `<p class="text-stone-600 break-words">${escapeHtml(item.comment)}</p>` : ''}
         </div>
         <button type="button" onclick="deleteSingleSurveyResponse('${escapeHtml(String(item.id))}')" class="shrink-0 px-2 py-1 rounded-md border border-stone-200 bg-white text-stone-500 hover:text-[#D93829] hover:border-[#D93829] transition-colors" title="刪除此筆回饋">
           刪除 ✕
         </button>
       </div>
-    `).join('');
+    `;
+    }).join('');
   }
 
   window.deleteSingleSurveyResponse = async function (docId) {
@@ -1499,10 +1715,12 @@
   });
 
   window.addEventListener('hashchange', handleHashChange);
+  window.addEventListener('resize', updateSlidingNavIndicator, { passive: true });
 
   document.addEventListener('DOMContentLoaded', () => {
     loadSavedState();
     initCustomCursor();
+    initScrollStagger();
     initDrawCanvas();
     renderSimulatorDisplay();
     renderNotes();
@@ -1512,6 +1730,9 @@
     updateLiveClock();
     setInterval(updateLiveClock, 1000);
     handleHashChange();
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(updateSlidingNavIndicator);
+    }
     initFirebaseCloud();
     if (window.lucide) window.lucide.createIcons();
   });
