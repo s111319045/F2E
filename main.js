@@ -290,7 +290,7 @@
         const tabRect = activeTab.getBoundingClientRect();
         if (tabRect.width > 0) {
           const x = tabRect.left - navRect.left;
-          indicator.style.transform = `translateX(${x}px) scaleX(${tabRect.width})`;
+          indicator.style.transform = `translateX(${x}px) scaleX(${tabRect.width / 100})`;
           indicator.style.opacity = '1';
         }
       } else {
@@ -308,7 +308,7 @@
         if (tabRect.width > 0) {
           const lineW = tabRect.width * 0.5;
           const x = (tabRect.left - navRect.left) + (tabRect.width - lineW) / 2;
-          mobileIndicator.style.transform = `translateX(${x}px) scaleX(${lineW})`;
+          mobileIndicator.style.transform = `translateX(${x}px) scaleX(${lineW / 100})`;
           mobileIndicator.style.opacity = '1';
         }
       } else {

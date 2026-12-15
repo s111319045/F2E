@@ -190,9 +190,9 @@ html.night-ambient :focus-visible {
   position: absolute;
   bottom: -2px;
   left: 0;
-  width: 1px;
+  width: 100px;
   height: 2px;
-  border-radius: 2px;
+  border-radius: 0;
   background-color: var(--color-accent);
   pointer-events: none;
   opacity: 0;
@@ -267,9 +267,9 @@ html.night-ambient :focus-visible {
   position: absolute;
   top: 0;
   left: 0;
-  width: 1px;
+  width: 100px;
   height: 2px;
-  border-radius: 2px;
+  border-radius: 0;
   background-color: var(--color-accent);
   pointer-events: none;
   opacity: 0;
