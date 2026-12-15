@@ -14,9 +14,8 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;700&display=swap" rel="stylesheet">
   <!-- Lucide Icons (Fixed Version) -->
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <!-- Firebase SDK (App + Auth + Firestore Compat) -->
+  <!-- Firebase SDK (App + Firestore Compat) -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
   <script>
@@ -59,8 +58,8 @@
       <!-- 桌機五分頁選單 -->
       <nav id="desktop-nav" aria-label="主導航" class="relative hidden md:flex items-center gap-7 text-sm">
         <a href="#home" data-page-link="home" onclick="switchPage('home'); return false;" class="nav-tab is-active">主頁</a>
-        <a href="#interactive" data-page-link="interactive" onclick="switchPage('interactive'); return false;" class="nav-tab">互動</a>
-        <a href="#analytics" data-page-link="analytics" onclick="switchPage('analytics'); return false;" class="nav-tab">回饋分析</a>
+        <a href="#interactive" data-page-link="interactive" onclick="switchPage('interactive'); return false;" class="nav-tab">模擬</a>
+        <a href="#analytics" data-page-link="analytics" onclick="switchPage('analytics'); return false;" class="nav-tab">數據</a>
         <a href="#team" data-page-link="team" onclick="switchPage('team'); return false;" class="nav-tab">團隊介紹</a>
         <a href="#survey" data-page-link="survey" onclick="switchPage('survey'); return false;" class="nav-tab">表單</a>
         <span id="nav-sliding-indicator" class="nav-sliding-indicator" aria-hidden="true"></span>
@@ -106,7 +105,7 @@
 
             <div class="pt-2 flex flex-wrap items-center gap-3">
               <button type="button" onclick="switchPage('interactive')" class="tactile-btn px-6 py-3.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-medium text-sm shadow-sm flex items-center gap-2">
-                <span>前往互動體驗</span>
+                <span>前往模擬體驗</span>
                 <i data-lucide="arrow-right" class="w-4 h-4"></i>
               </button>
               <button type="button" onclick="openPreorderModal()" class="tactile-btn px-5 py-3.5 rounded-xl bg-white hover:bg-stone-50 border border-[#E2DFD7] text-stone-700 font-medium text-sm flex items-center gap-2">
@@ -256,7 +255,7 @@
         <!-- 標題 -->
         <div class="max-w-2xl space-y-1.5">
           <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 tracking-tight">
-            <span class="editorial-mask-line"><span class="editorial-mask-text">Synk.paper 同步板互動體驗</span></span>
+            <span class="editorial-mask-line"><span class="editorial-mask-text">Synk.paper 同步板模擬體驗</span></span>
           </h1>
           <p class="text-sm sm:text-base text-stone-600">
             自由切換三種顯示模式，親手操作 3:2 雙色電子紙看板。
@@ -501,82 +500,33 @@
     </div>
 
     <!-- ====================================================== -->
-    <!-- 分頁 3：用戶回饋數據分析 (預設空白，由第五頁表單即時匯入)    -->
+    <!-- 分頁 3：數據 (即時同步管理員後台自訂題目之統計圖表)        -->
     <!-- ====================================================== -->
     <div id="page-analytics" class="page-view">
       <section class="py-12 sm:py-16 px-4 sm:px-6 max-w-6xl mx-auto space-y-8">
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div class="space-y-1.5">
             <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 tracking-tight">
-              <span class="editorial-mask-line"><span class="editorial-mask-text">用戶回饋數據分析</span></span>
+              <span class="editorial-mask-line"><span class="editorial-mask-text">數據</span></span>
             </h1>
-            <p class="text-sm sm:text-base text-stone-600">
-              訪客於「表單」頁同意並送出問卷後，數據將即時匯入下方統計圖表。
-            </p>
           </div>
           <div class="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+            <div id="stat-total-card" class="hidden inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-stone-200 text-xs text-stone-600">
+              <span>總回饋樣本數</span>
+              <span id="stat-total-count" class="text-sm font-bold font-mono tabular-nums text-stone-900">0</span>
+            </div>
             <button type="button" onclick="switchPage('survey')" class="tactile-btn px-4 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium">
               前往填寫表單
             </button>
           </div>
         </div>
 
-        <!-- 無數據空白提示 -->
-        <div id="analytics-empty-banner" class="paper-card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-dashed">
-          <div class="flex items-center gap-3">
-            <i data-lucide="bar-chart-3" class="w-5 h-5 text-stone-400 shrink-0"></i>
-            <p class="text-sm text-stone-600">目前尚未收集到訪客表單數據，所有統計欄位均保持空白。</p>
-          </div>
-          <button type="button" onclick="switchPage('survey')" class="tactile-btn px-3.5 py-2 rounded-lg border border-stone-200 bg-white text-xs text-stone-700 hover:border-stone-400 shrink-0">
-            立即填寫第一筆回饋
-          </button>
+        <div id="analytics-placeholder" class="paper-card p-10 sm:p-14 text-center border-dashed">
+          <p class="text-sm text-stone-400">尚無數據</p>
         </div>
 
-        <!-- 總覽數字卡片 (手機版上 1 下 2 緊湊排法，第一屏即可看到圖表) -->
-        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-5">
-          <div class="col-span-2 sm:col-span-1 paper-card p-4 sm:p-6 space-y-1">
-            <span class="text-xs text-stone-500">總回饋樣本數</span>
-            <div id="stat-total-count" class="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-stone-900">0</div>
-          </div>
-          <div class="paper-card p-4 sm:p-6 space-y-1">
-            <span class="text-xs text-stone-500">最常見居住模式</span>
-            <div id="stat-top-living" class="text-lg sm:text-2xl font-bold text-stone-900">尚無資料</div>
-          </div>
-          <div class="paper-card p-4 sm:p-6 space-y-1">
-            <span class="text-xs text-stone-500">主要年齡段</span>
-            <div id="stat-top-age" class="text-lg sm:text-2xl font-bold text-stone-900">尚無資料</div>
-          </div>
-        </div>
-
-        <!-- 三大分布長條圖 -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div class="paper-card p-6 space-y-4">
-            <h2 class="text-base font-bold text-stone-900">居住模式分布</h2>
-            <div id="chart-living" class="space-y-3"></div>
-          </div>
-          <div class="paper-card p-6 space-y-4">
-            <h2 class="text-base font-bold text-stone-900">年齡段分布</h2>
-            <div id="chart-age" class="space-y-3"></div>
-          </div>
-          <div class="paper-card p-6 space-y-4">
-            <h2 class="text-base font-bold text-stone-900">性別分布</h2>
-            <div id="chart-gender" class="space-y-3"></div>
-          </div>
-        </div>
-
-        <!-- 常見居住困擾複選統計 -->
-        <div class="paper-card p-6 space-y-4">
-          <div class="flex items-center justify-between gap-2">
-            <h2 class="text-base font-bold text-stone-900">常見居住困擾分布</h2>
-            <span class="text-xs text-stone-400">可複選統計</span>
-          </div>
-          <div id="chart-troubles" class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3.5"></div>
-        </div>
-
-        <!-- 意見回饋清單 (僅在有填寫意見回饋時顯示，完整逐筆紀錄於後台查看) -->
-        <div id="analytics-feedback-card" class="hidden paper-card p-6 space-y-3">
-          <h2 class="text-base font-bold text-stone-900">匿名意見回饋</h2>
-          <div id="analytics-feedback-list"></div>
+        <div id="analytics-dynamic-wrap" class="hidden space-y-6">
+          <div id="analytics-custom-charts" class="space-y-6"></div>
         </div>
       </section>
     </div>
@@ -599,192 +549,86 @@
     </div>
 
     <!-- ====================================================== -->
-    <!-- 分頁 5：體驗表單 (同意書 -> 居住/年齡/性別選擇題 -> 感謝)   -->
+    <!-- 分頁 5：表單 (即時同步管理員後台自訂題目)                  -->
     <!-- ====================================================== -->
     <div id="page-survey" class="page-view">
       <section class="py-12 sm:py-16 px-4 sm:px-6 max-w-3xl mx-auto space-y-8">
         <div class="space-y-1.5">
           <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 tracking-tight">
-            <span class="editorial-mask-line"><span class="editorial-mask-text">合租生活體驗表單</span></span>
+            <span class="editorial-mask-line"><span class="editorial-mask-text">表單</span></span>
           </h1>
-          <p class="text-sm sm:text-base text-stone-600">
-            您的匿名回饋將協助我們更了解不同居住型態的需求，並同步呈現在「回饋分析」頁面。
-          </p>
         </div>
 
-        <!-- 步驟 1：資料收集同意詢問 -->
-        <div id="survey-step-consent" class="paper-card p-7 sm:p-8 space-y-6">
-          <div class="space-y-2">
-            <h2 class="text-xl font-bold text-stone-900">資料收集同意說明</h2>
-            <p class="text-sm text-stone-600 leading-relaxed">
-              在開始填寫前，請確認您是否同意我們收集本份匿名問卷資料（僅包含居住模式、年齡段、性別與選填建議，不收集姓名或聯絡方式），並用於本站的用戶回饋數據統計展示？
-            </p>
-          </div>
-          <div class="flex flex-wrap items-center gap-3 pt-2">
-            <button type="button" onclick="acceptSurveyConsent()" class="tactile-btn px-6 py-3 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-sm font-medium">
-              同意並開始填寫
-            </button>
-            <button type="button" onclick="declineSurveyConsent()" class="tactile-btn px-5 py-3 rounded-xl border border-stone-200 bg-white hover:border-stone-400 text-stone-700 text-sm font-medium">
-              不同意
-            </button>
-          </div>
+        <!-- 尚未建立題目時的空白狀態 -->
+        <div id="survey-empty-state" class="paper-card p-10 sm:p-14 text-center border-dashed">
+          <p class="text-sm text-stone-400">目前尚未建立表單題目</p>
         </div>
 
-        <!-- 不同意提示畫面 -->
-        <div id="survey-step-declined" class="hidden paper-card p-8 text-center space-y-4">
-          <h2 class="text-xl font-bold text-stone-900">沒關係，感謝您的造訪</h2>
-          <p class="text-sm text-stone-600">我們尊重您的隱私選擇，不會記錄任何資料。歡迎繼續瀏覽其他分頁。</p>
-          <div class="flex flex-wrap justify-center gap-3 pt-2">
-            <button type="button" onclick="switchPage('home')" class="tactile-btn px-5 py-2.5 rounded-xl bg-stone-900 text-white text-xs font-medium">
-              回到主頁
-            </button>
-            <button type="button" onclick="resetSurveyFlow()" class="tactile-btn px-5 py-2.5 rounded-xl border border-stone-200 bg-white text-xs text-stone-700">
-              重新檢視同意說明
-            </button>
-          </div>
-        </div>
-
-        <!-- 步驟 2：簡單選擇題表單 -->
-        <form id="survey-step-form" onsubmit="submitSurveyForm(event)" class="hidden paper-card p-7 sm:p-8 space-y-7">
-          <!-- 題目 1：居住模式 -->
-          <fieldset class="space-y-3">
-            <legend class="text-sm font-bold text-stone-900">1. 您目前的居住模式是？</legend>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <label class="survey-option-card cursor-pointer p-3.5 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2.5">
-                <input type="radio" name="survey-living" value="與室友合租" required class="accent-[#D93829]" />
-                <span>與室友合租</span>
-              </label>
-              <label class="survey-option-card cursor-pointer p-3.5 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2.5">
-                <input type="radio" name="survey-living" value="學生宿舍" class="accent-[#D93829]" />
-                <span>學生宿舍</span>
-              </label>
-              <label class="survey-option-card cursor-pointer p-3.5 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2.5">
-                <input type="radio" name="survey-living" value="獨居租屋" class="accent-[#D93829]" />
-                <span>獨居租屋</span>
-              </label>
-              <label class="survey-option-card cursor-pointer p-3.5 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2.5">
-                <input type="radio" name="survey-living" value="與家人同住" class="accent-[#D93829]" />
-                <span>與家人同住</span>
-              </label>
+        <!-- 動態問卷流程 (有題目時自動顯示) -->
+        <div id="survey-flow-wrapper" class="hidden space-y-6">
+          <!-- 步驟 1：資料收集同意詢問 -->
+          <div id="survey-step-consent" class="paper-card p-7 sm:p-8 space-y-6">
+            <div class="space-y-2">
+              <h2 class="text-xl font-bold text-stone-900">資料收集同意說明</h2>
+              <p class="text-sm text-stone-600 leading-relaxed">
+                在開始填寫前，請確認您是否同意我們收集本份匿名問卷資料，並用於 Synk.paper 的用戶回饋統計分析？
+              </p>
             </div>
-          </fieldset>
-
-          <!-- 題目 2：年齡段 -->
-          <fieldset class="space-y-3">
-            <legend class="text-sm font-bold text-stone-900">2. 您的年齡段是？</legend>
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              <label class="survey-option-card cursor-pointer p-3 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2">
-                <input type="radio" name="survey-age" value="18 歲以下" required class="accent-[#D93829]" />
-                <span>18 歲以下</span>
-              </label>
-              <label class="survey-option-card cursor-pointer p-3 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2">
-                <input type="radio" name="survey-age" value="18 至 24 歲" class="accent-[#D93829]" />
-                <span>18 至 24 歲</span>
-              </label>
-              <label class="survey-option-card cursor-pointer p-3 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2">
-                <input type="radio" name="survey-age" value="25 至 34 歲" class="accent-[#D93829]" />
-                <span>25 至 34 歲</span>
-              </label>
-              <label class="survey-option-card cursor-pointer p-3 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2">
-                <input type="radio" name="survey-age" value="35 至 44 歲" class="accent-[#D93829]" />
-                <span>35 至 44 歲</span>
-              </label>
-              <label class="survey-option-card cursor-pointer p-3 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2">
-                <input type="radio" name="survey-age" value="45 歲以上" class="accent-[#D93829]" />
-                <span>45 歲以上</span>
-              </label>
+            <div class="flex flex-wrap items-center gap-3 pt-2">
+              <button type="button" onclick="acceptSurveyConsent()" class="tactile-btn px-6 py-3 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-sm font-medium">
+                同意並開始填寫
+              </button>
+              <button type="button" onclick="declineSurveyConsent()" class="tactile-btn px-5 py-3 rounded-xl border border-stone-200 bg-white hover:border-stone-400 text-stone-700 text-sm font-medium">
+                不同意
+              </button>
             </div>
-          </fieldset>
-
-          <!-- 題目 3：性別 -->
-          <fieldset class="space-y-3">
-            <legend class="text-sm font-bold text-stone-900">3. 您的性別是？</legend>
-            <div class="grid grid-cols-3 gap-2.5">
-              <label class="survey-option-card cursor-pointer p-3 rounded-xl border border-stone-200 bg-white text-sm flex items-center justify-center gap-2">
-                <input type="radio" name="survey-gender" value="男" required class="accent-[#D93829]" />
-                <span>男</span>
-              </label>
-              <label class="survey-option-card cursor-pointer p-3 rounded-xl border border-stone-200 bg-white text-sm flex items-center justify-center gap-2">
-                <input type="radio" name="survey-gender" value="女" class="accent-[#D93829]" />
-                <span>女</span>
-              </label>
-              <label class="survey-option-card cursor-pointer p-3 rounded-xl border border-stone-200 bg-white text-sm flex items-center justify-center gap-2">
-                <input type="radio" name="survey-gender" value="其他" class="accent-[#D93829]" />
-                <span>其他</span>
-              </label>
-            </div>
-          </fieldset>
-
-          <!-- 題目 4：居住困擾（可複選） -->
-          <fieldset class="space-y-3">
-            <legend class="text-sm font-bold text-stone-900">4. 平常居住時，有遇過這些小困擾嗎？（可複選）</legend>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <label class="survey-option-card cursor-pointer p-3.5 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2.5 sm:col-span-2">
-                <input type="checkbox" name="survey-troubles" value="目前住得很順，沒什麼困擾" onchange="handleTroubleChange(this)" class="accent-[#D93829] shrink-0" />
-                <span>目前住得很順，沒什麼困擾</span>
-              </label>
-              <label class="survey-option-card cursor-pointer p-3.5 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2.5">
-                <input type="checkbox" name="survey-troubles" value="想安靜休息，不好意思開口" onchange="handleTroubleChange(this)" class="accent-[#D93829] shrink-0" />
-                <span>想安靜休息，不好意思開口</span>
-              </label>
-              <label class="survey-option-card cursor-pointer p-3.5 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2.5">
-                <input type="checkbox" name="survey-troubles" value="不確定對方在不在或忙不忙" onchange="handleTroubleChange(this)" class="accent-[#D93829] shrink-0" />
-                <span>不確定對方在不在或忙不忙</span>
-              </label>
-              <label class="survey-option-card cursor-pointer p-3.5 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2.5">
-                <input type="checkbox" name="survey-troubles" value="日用品沒了常沒人發現" onchange="handleTroubleChange(this)" class="accent-[#D93829] shrink-0" />
-                <span>日用品沒了常沒人發現</span>
-              </label>
-              <label class="survey-option-card cursor-pointer p-3.5 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2.5">
-                <input type="checkbox" name="survey-troubles" value="家事或瑣事容易忘記交代" onchange="handleTroubleChange(this)" class="accent-[#D93829] shrink-0" />
-                <span>家事或瑣事容易忘記交代</span>
-              </label>
-              <label class="survey-option-card cursor-pointer p-3.5 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2.5">
-                <input type="checkbox" name="survey-troubles" value="不想一直看手機回訊息" onchange="handleTroubleChange(this)" class="accent-[#D93829] shrink-0" />
-                <span>不想一直看手機回訊息</span>
-              </label>
-              <label class="survey-option-card cursor-pointer p-3.5 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2.5">
-                <input type="checkbox" name="survey-troubles" value="其他" onchange="handleTroubleChange(this)" class="accent-[#D93829] shrink-0" />
-                <span>其他：</span>
-              </label>
-            </div>
-            <div id="survey-trouble-other-wrap" class="hidden pt-1">
-              <input type="text" id="survey-trouble-other" maxlength="100" placeholder="請簡短填寫其他困擾（限 100 字內）..." class="w-full px-3 py-2 text-sm rounded-lg border border-stone-200 bg-white focus:outline-none focus:border-stone-900" />
-            </div>
-          </fieldset>
-
-          <!-- 選填建議 -->
-          <div class="space-y-1.5">
-            <label for="survey-comment" class="text-sm font-bold text-stone-900">其他想法或建議（選填）</label>
-            <textarea id="survey-comment" rows="2" maxlength="300" placeholder="歡迎分享您的合租體驗或對電子紙看板的想法（限 300 字內）..." class="w-full px-3 py-2 text-sm rounded-lg border border-stone-200 bg-white focus:outline-none focus:border-stone-900 resize-none"></textarea>
           </div>
 
-          <div class="pt-2 flex items-center justify-between">
-            <button type="button" onclick="resetSurveyFlow()" class="text-xs text-stone-500 hover:text-stone-900">返回說明</button>
-            <button type="submit" class="tactile-btn px-6 py-3 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-sm font-medium">
-              送出問卷回饋
-            </button>
+          <!-- 不同意提示畫面 -->
+          <div id="survey-step-declined" class="hidden paper-card p-8 text-center space-y-4">
+            <h2 class="text-xl font-bold text-stone-900">沒關係，感謝您的造訪</h2>
+            <p class="text-sm text-stone-600">我們尊重您的隱私選擇，不會記錄任何資料。歡迎繼續瀏覽其他分頁。</p>
+            <div class="flex flex-wrap justify-center gap-3 pt-2">
+              <button type="button" onclick="switchPage('home')" class="tactile-btn px-5 py-2.5 rounded-xl bg-stone-900 text-white text-xs font-medium">
+                回到主頁
+              </button>
+              <button type="button" onclick="resetSurveyFlow()" class="tactile-btn px-5 py-2.5 rounded-xl border border-stone-200 bg-white text-xs text-stone-700">
+                重新檢視同意說明
+              </button>
+            </div>
           </div>
-        </form>
 
-        <!-- 步驟 3：感謝協助畫面 -->
-        <div id="survey-step-thanks" class="hidden paper-card p-8 sm:p-10 text-center space-y-4">
-          <div class="w-11 h-11 rounded-full bg-emerald-50 text-emerald-700 mx-auto flex items-center justify-center">
-            <i data-lucide="check" class="w-6 h-6"></i>
-          </div>
-          <div class="space-y-1.5">
-            <h2 class="text-2xl font-bold text-stone-900">非常感謝您的協助！</h2>
-            <p class="text-sm text-stone-600 max-w-md mx-auto">
-              您的匿名填答已成功記錄並即時匯入「回饋分析」頁面，謝謝您協助我們完善 Synk.paper 的合租體驗。
-            </p>
-          </div>
-          <div class="flex flex-wrap justify-center gap-3 pt-3">
-            <button type="button" onclick="switchPage('analytics')" class="tactile-btn px-5 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium">
-              查看回饋數據分析
-            </button>
-            <button type="button" onclick="resetSurveyFlow()" class="tactile-btn px-5 py-2.5 rounded-xl border border-stone-200 bg-white text-xs text-stone-700">
-              再填寫一筆
-            </button>
+          <!-- 步驟 2：動態問卷題目表單 -->
+          <form id="survey-step-form" onsubmit="submitSurveyForm(event)" class="hidden paper-card p-7 sm:p-8 space-y-7">
+            <div id="survey-custom-questions-container" class="space-y-7"></div>
+
+            <div class="pt-2 flex items-center justify-between">
+              <button type="button" onclick="resetSurveyFlow()" class="text-xs text-stone-500 hover:text-stone-900">返回說明</button>
+              <button type="submit" class="tactile-btn px-6 py-3 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-sm font-medium">
+                送出問卷回饋
+              </button>
+            </div>
+          </form>
+
+          <!-- 步驟 3：感謝協助畫面 -->
+          <div id="survey-step-thanks" class="hidden paper-card p-8 sm:p-10 text-center space-y-4">
+            <div class="w-11 h-11 rounded-full bg-emerald-50 text-emerald-700 mx-auto flex items-center justify-center">
+              <i data-lucide="check" class="w-6 h-6"></i>
+            </div>
+            <div class="space-y-1.5">
+              <h2 class="text-2xl font-bold text-stone-900">非常感謝您的協助！</h2>
+              <p class="text-sm text-stone-600 max-w-md mx-auto">
+                您的匿名填答已成功記錄並即時同步至「數據」頁面，謝謝您的寶貴回饋。
+              </p>
+            </div>
+            <div class="flex flex-wrap justify-center gap-3 pt-3">
+              <button type="button" onclick="switchPage('analytics')" class="tactile-btn px-5 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium">
+                查看數據統計
+              </button>
+              <button type="button" onclick="resetSurveyFlow()" class="tactile-btn px-5 py-2.5 rounded-xl border border-stone-200 bg-white text-xs text-stone-700">
+                再填寫一筆
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -792,22 +636,19 @@
 
   </main>
 
-  <!-- 頁尾 (手機版底部預留空間給固定導航列) -->
+  <!-- 頁尾 (手機版底部預留空間給固定導航列，無任何後台入口) -->
   <footer class="border-t border-[#E2DFD7] bg-[#EEECE6]/50 transition-colors duration-300 pb-20 md:pb-0">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 py-10 space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div class="space-y-1">
           <div class="font-bold text-stone-900 text-base">Synk.paper</div>
-          <p class="text-xs text-stone-500">居家共居電子紙狀態同步看板 · 寧靜科技生活體驗</p>
+          <p class="text-xs text-stone-500">居家共居電子紙狀態同步看板，專為寧靜科技生活打造</p>
         </div>
         <div id="view-announcement" class="text-xs text-stone-600 hidden"></div>
       </div>
 
       <div class="pt-5 border-t border-[#E2DFD7] flex items-center justify-between text-xs text-stone-400">
         <span>© 2026 Synk.paper. All rights reserved.</span>
-        <button type="button" onclick="requestAdminAccess()" class="text-stone-400 hover:text-stone-700 transition-colors flex items-center gap-1 text-xs" title="系統後台">
-          <i data-lucide="lock" class="w-3 h-3"></i> 後台管理
-        </button>
       </div>
     </div>
   </footer>
@@ -821,11 +662,11 @@
     </a>
     <a href="#interactive" data-page-link="interactive" onclick="switchPage('interactive'); return false;" class="mobile-nav-tab">
       <i data-lucide="tablet" class="w-4 h-4"></i>
-      <span>互動</span>
+      <span>模擬</span>
     </a>
     <a href="#analytics" data-page-link="analytics" onclick="switchPage('analytics'); return false;" class="mobile-nav-tab">
       <i data-lucide="bar-chart-2" class="w-4 h-4"></i>
-      <span>分析</span>
+      <span>數據</span>
     </a>
     <a href="#team" data-page-link="team" onclick="switchPage('team'); return false;" class="mobile-nav-tab">
       <i data-lucide="users" class="w-4 h-4"></i>
@@ -860,84 +701,6 @@
       </form>
     </div>
   </div>
-
-  <!-- 後台密碼驗證彈窗 -->
-  <div id="admin-auth-modal" role="dialog" aria-modal="true" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs hidden">
-    <div class="bg-white rounded-2xl max-w-xs w-full p-6 shadow-2xl border border-stone-200 space-y-4 text-center">
-      <div class="w-10 h-10 rounded-full bg-stone-100 mx-auto flex items-center justify-center text-stone-700">
-        <i data-lucide="key-round" class="w-5 h-5"></i>
-      </div>
-      <h3 class="font-bold text-base text-stone-900">請輸入管理員密碼</h3>
-      <form onsubmit="submitAdminAuth(event)" class="space-y-3">
-        <input type="password" id="admin-password-input" required aria-label="管理員密碼" class="w-full px-3 py-2 text-center text-sm font-mono rounded-lg border border-stone-200 focus:outline-none focus:border-stone-900" />
-        <div class="flex justify-center gap-2 pt-1">
-          <button type="button" onclick="closeAdminAuthModal()" class="px-4 py-1.5 text-xs text-stone-600">取消</button>
-          <button type="submit" id="admin-auth-submit-btn" class="tactile-btn px-5 py-1.5 rounded-lg bg-stone-900 text-white text-xs font-medium">驗證</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- 網站微後台抽屜 (含團隊介紹動態新增標題與內文欄位) -->
-  <div id="admin-backdrop" onclick="closeAdminDrawer()" class="fixed inset-0 bg-black/40 backdrop-blur-xs z-50 hidden"></div>
-  <aside id="admin-drawer" class="fixed top-0 right-0 h-full w-full sm:w-[480px] bg-white shadow-2xl z-50 translate-x-full transition-transform duration-250 flex flex-col border-l border-stone-200">
-    <div class="p-6 border-b border-stone-200 flex items-center justify-between">
-      <h3 class="font-bold text-base text-stone-900">Synk.paper 網站微後台</h3>
-      <div class="flex items-center gap-3">
-        <button type="button" onclick="logoutAdmin()" class="text-xs text-stone-500 hover:text-[#D93829] transition-colors">登出</button>
-        <button type="button" onclick="closeAdminDrawer()" class="text-stone-400 hover:text-stone-700" aria-label="關閉後台">✕</button>
-      </div>
-    </div>
-
-    <form onsubmit="saveCmsConfig(event)" class="p-6 space-y-6 flex-1 overflow-y-auto">
-      <div class="space-y-4">
-        <div class="space-y-1.5">
-          <label for="cms-tag-input" class="text-xs font-medium text-stone-600">導航列徽章公告文字</label>
-          <input type="text" id="cms-tag-input" autocomplete="off" placeholder="未設定（留空則不顯示）" class="w-full px-3 py-2 text-sm rounded-lg border border-stone-200 focus:outline-none focus:border-stone-900" />
-        </div>
-
-        <div class="space-y-1.5">
-          <label for="cms-announcement-input" class="text-xs font-medium text-stone-600">頁尾自訂公告文字</label>
-          <input type="text" id="cms-announcement-input" autocomplete="off" placeholder="未設定（留空則不顯示）" class="w-full px-3 py-2 text-sm rounded-lg border border-stone-200 focus:outline-none focus:border-stone-900" />
-        </div>
-      </div>
-
-      <!-- 團隊成員管理 (預設職位/姓名/學號/介紹 + 可編輯小欄位) -->
-      <div class="pt-4 border-t border-stone-200 space-y-3">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-stone-900">團隊成員管理</span>
-          <button type="button" onclick="addAdminTeamBlock()" class="tactile-btn px-3 py-1.5 rounded-lg border border-stone-300 bg-white text-xs text-stone-800 hover:border-stone-900">
-            + 新增成員
-          </button>
-        </div>
-        <div id="admin-team-blocks-list" class="space-y-3"></div>
-      </div>
-
-      <!-- 表單回饋逐筆管理 (單筆刪除) -->
-      <div class="pt-4 border-t border-stone-200 space-y-3">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-stone-900">表單回饋管理（可逐筆刪除）</span>
-          <span id="admin-survey-count" class="text-xs font-mono text-stone-500">共 0 筆</span>
-        </div>
-        <div id="admin-survey-list" class="space-y-2 max-h-60 overflow-y-auto pr-0.5"></div>
-      </div>
-
-      <!-- 操作按鈕 -->
-      <div class="pt-4 border-t border-stone-200 space-y-2.5">
-        <button type="submit" class="tactile-btn w-full py-2.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium">
-          儲存並即時生效
-        </button>
-        <div class="grid grid-cols-2 gap-2">
-          <button type="button" onclick="clearAllCmsFields()" class="tactile-btn py-2 rounded-lg border border-stone-200 hover:border-stone-400 text-stone-600 bg-white text-xs font-medium">
-            清空後台欄位
-          </button>
-          <button type="button" onclick="clearSurveyAnalyticsData()" class="tactile-btn py-2 rounded-lg border border-stone-200 hover:border-[#D93829] text-stone-600 hover:text-[#D93829] bg-white text-xs font-medium">
-            清空表單數據
-          </button>
-        </div>
-      </div>
-    </form>
-  </aside>
 
   <!-- Toast 輕量提示 -->
   <div id="toast-box" class="fixed bottom-6 right-6 z-50 px-4 py-3 rounded-xl bg-stone-900 text-white text-xs font-medium shadow-lg transition-[transform,opacity] duration-300 translate-y-16 opacity-0 flex items-center gap-2">

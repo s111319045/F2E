@@ -14,6 +14,16 @@
       announcement: ""
     },
     teamBlocks: [],
+    customQuestions: [],
+    displaySettings: {
+      publicVisible: true,
+      chartStyle: 'bar',
+      sortOrder: 'default',
+      showTotalCount: true,
+      showCount: true,
+      showPercent: true,
+      hiddenQuestionIds: []
+    },
     surveyResponses: [],
     sim: {
       status: "focus",
@@ -41,6 +51,14 @@
           cms: { ...DEFAULT_STATE.cms, ...(parsed.cms || {}) },
           sim: { ...DEFAULT_STATE.sim, ...(parsed.sim || {}) },
           teamBlocks: Array.isArray(parsed.teamBlocks) ? parsed.teamBlocks : [],
+          customQuestions: Array.isArray(parsed.customQuestions) ? parsed.customQuestions : [],
+          displaySettings: {
+            ...DEFAULT_STATE.displaySettings,
+            ...(parsed.displaySettings || {}),
+            hiddenQuestionIds: Array.isArray(parsed.displaySettings && parsed.displaySettings.hiddenQuestionIds)
+              ? parsed.displaySettings.hiddenQuestionIds
+              : []
+          },
           surveyResponses: Array.isArray(parsed.surveyResponses) ? parsed.surveyResponses : [],
           notes: Array.isArray(parsed.notes) ? parsed.notes : DEFAULT_STATE.notes
         };
@@ -70,10 +88,7 @@
     appId: "1:930019221167:web:05ab62232db77ad81bbe5a"
   };
 
-  const ADMIN_EMAIL = 'admin@synkpaper.app';
-
   let db = null;
-  let auth = null;
   let firebaseConnected = false;
 
   function initFirebaseCloud() {
@@ -85,7 +100,6 @@
         window.firebase.initializeApp(FIREBASE_CONFIG);
       }
       db = window.firebase.firestore();
-      auth = window.firebase.auth ? window.firebase.auth() : null;
 
       // 即時監聽 1：所有訪客的表單回饋數據 (survey_responses)
       db.collection('survey_responses')
@@ -103,6 +117,7 @@
                 gender: d.gender || '',
                 troubles: Array.isArray(d.troubles) ? d.troubles : [],
                 troubleOther: d.troubleOther || '',
+                customAnswers: Array.isArray(d.customAnswers) ? d.customAnswers : [],
                 comment: d.comment || '',
                 timestamp: d.timestamp || ''
               });
@@ -110,7 +125,6 @@
             state.surveyResponses = remoteList;
             saveCurrentState();
             renderAnalytics();
-            renderAdminSurveyList();
           },
           (err) => {
             console.warn('Firestore survey listener error:', err);
@@ -133,9 +147,23 @@
               if (Array.isArray(data.teamBlocks)) {
                 state.teamBlocks = data.teamBlocks;
               }
+              if (Array.isArray(data.customQuestions)) {
+                state.customQuestions = data.customQuestions;
+              }
+              if (data.displaySettings && typeof data.displaySettings === 'object') {
+                state.displaySettings = {
+                  ...DEFAULT_STATE.displaySettings,
+                  ...data.displaySettings,
+                  hiddenQuestionIds: Array.isArray(data.displaySettings.hiddenQuestionIds)
+                    ? data.displaySettings.hiddenQuestionIds
+                    : []
+                };
+              }
               saveCurrentState();
               renderCmsView();
               renderTeamPage();
+              renderSurveyCustomQuestions();
+              renderAnalytics();
             }
           },
           (err) => {
@@ -251,22 +279,42 @@
   const prefersReducedMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let currentPage = 'home';
 
-  // 4. 導航朱紅底線滑動追蹤
+  // 4. 導航朱紅底線滑動追蹤 (桌機頂部 + 手機底部，使用純 GPU transform)
   function updateSlidingNavIndicator() {
     const nav = document.getElementById('desktop-nav');
     const indicator = document.getElementById('nav-sliding-indicator');
-    if (!nav || !indicator) return;
-    const activeTab = nav.querySelector('.nav-tab.is-active');
-    if (!activeTab) {
-      indicator.style.opacity = '0';
-      return;
+    if (nav && indicator) {
+      const activeTab = nav.querySelector('.nav-tab.is-active');
+      if (activeTab) {
+        const navRect = nav.getBoundingClientRect();
+        const tabRect = activeTab.getBoundingClientRect();
+        if (tabRect.width > 0) {
+          const x = tabRect.left - navRect.left;
+          indicator.style.transform = `translateX(${x}px) scaleX(${tabRect.width})`;
+          indicator.style.opacity = '1';
+        }
+      } else {
+        indicator.style.opacity = '0';
+      }
     }
-    const navRect = nav.getBoundingClientRect();
-    const tabRect = activeTab.getBoundingClientRect();
-    if (tabRect.width === 0) return;
-    indicator.style.left = `${tabRect.left - navRect.left}px`;
-    indicator.style.width = `${tabRect.width}px`;
-    indicator.style.opacity = '1';
+
+    const mobileNav = document.getElementById('mobile-bottom-nav');
+    const mobileIndicator = document.getElementById('mobile-nav-sliding-indicator');
+    if (mobileNav && mobileIndicator) {
+      const activeMobileTab = mobileNav.querySelector('.mobile-nav-tab.is-active');
+      if (activeMobileTab) {
+        const navRect = mobileNav.getBoundingClientRect();
+        const tabRect = activeMobileTab.getBoundingClientRect();
+        if (tabRect.width > 0) {
+          const lineW = tabRect.width * 0.5;
+          const x = (tabRect.left - navRect.left) + (tabRect.width - lineW) / 2;
+          mobileIndicator.style.transform = `translateX(${x}px) scaleX(${lineW})`;
+          mobileIndicator.style.opacity = '1';
+        }
+      } else {
+        mobileIndicator.style.opacity = '0';
+      }
+    }
   }
 
   // 1. 主標題落紙浮現 (Editorial Mask Reveal)
@@ -501,9 +549,9 @@
     document.querySelectorAll('.mode-tab-btn').forEach(btn => {
       const active = btn.getAttribute('data-mode') === mode;
       if (active) {
-        btn.className = 'mode-tab-btn tactile-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium bg-stone-900 text-white shadow-xs flex items-center gap-1 whitespace-nowrap';
+        btn.className = 'mode-tab-btn tactile-btn px-2 sm:px-3 py-1.5 rounded-lg text-xs font-medium bg-stone-900 text-white shadow-xs flex items-center gap-1 whitespace-nowrap';
       } else {
-        btn.className = 'mode-tab-btn tactile-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium text-stone-700 hover:text-stone-900 flex items-center gap-1 whitespace-nowrap';
+        btn.className = 'mode-tab-btn tactile-btn px-2 sm:px-3 py-1.5 rounded-lg text-xs font-medium text-stone-700 hover:text-stone-900 flex items-center gap-1 whitespace-nowrap';
       }
     });
 
@@ -842,147 +890,44 @@
   // ==========================================
   // 6. 第三頁：用戶回饋數據分析 (預設嚴格空白)
   // ==========================================
-  const LIVING_OPTIONS = ['與室友合租', '學生宿舍', '獨居租屋', '與家人同住'];
-  const AGE_OPTIONS = ['18 歲以下', '18 至 24 歲', '25 至 34 歲', '35 至 44 歲', '45 歲以上'];
-  const GENDER_OPTIONS = ['男', '女', '其他'];
-  const TROUBLE_OPTIONS = [
-    '目前住得很順，沒什麼困擾',
-    '想安靜休息，不好意思開口',
-    '不確定對方在不在或忙不忙',
-    '日用品沒了常沒人發現',
-    '家事或瑣事容易忘記交代',
-    '不想一直看手機回訊息',
-    '其他'
-  ];
-
-  function renderTroubleBarGroup(containerId, responses, animate) {
-    const el = document.getElementById(containerId);
-    if (!el) return;
-
-    const validResponses = responses.filter(r => Array.isArray(r.troubles) && r.troubles.length > 0);
-    const total = validResponses.length;
-    if (total === 0) {
-      el.innerHTML = `<div class="py-6 text-center text-xs text-stone-400">尚無回饋資料</div>`;
-      return;
-    }
-
-    const counts = TROUBLE_OPTIONS.map(opt => ({
-      label: opt,
-      count: validResponses.filter(r => r.troubles.includes(opt)).length
-    }));
-    const maxCount = Math.max(...counts.map(c => c.count), 1);
-    const shouldAnim = Boolean(animate) && !prefersReducedMotion();
-
-    el.innerHTML = counts.map(item => {
-      const pct = Math.round((item.count / total) * 100);
-      const isTop = item.count > 0 && item.count === maxCount;
-      const barColor = isTop ? 'bg-[#D93829]' : 'bg-stone-700';
-      return `
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between text-xs gap-2">
-            <span class="text-stone-700 font-medium">${escapeHtml(item.label)}</span>
-            <span class="font-mono tabular-nums text-stone-500 shrink-0">${item.count} 人 (<span class="analytics-pct-num" data-pct-target="${pct}">${shouldAnim ? 0 : pct}</span>%)</span>
-          </div>
-          <div class="w-full h-2 rounded-full bg-stone-200 overflow-hidden">
-            <div class="analytics-bar-fill ${shouldAnim ? 'is-bar-reset' : ''} h-full w-full rounded-full ${barColor}" data-bar-scale="${pct / 100}" style="transform: scaleX(${shouldAnim ? 0 : pct / 100});"></div>
-          </div>
-        </div>
-      `;
-    }).join('');
-
-    if (shouldAnim) {
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          const bars = el.querySelectorAll('.analytics-bar-fill');
-          const pctEls = el.querySelectorAll('.analytics-pct-num');
-          bars.forEach((bar, idx) => {
-            setTimeout(() => {
-              bar.classList.remove('is-bar-reset');
-              bar.style.transform = `scaleX(${bar.dataset.barScale})`;
-            }, idx * 75);
-          });
-          pctEls.forEach((pEl, idx) => {
-            const targetPct = parseInt(pEl.dataset.pctTarget || '0', 10);
-            setTimeout(() => animateCountUp(pEl, targetPct, '', 640), idx * 75);
-          });
-        });
-      });
-    }
-  }
-
-  function renderBarGroup(containerId, options, responses, field, animate) {
-    const el = document.getElementById(containerId);
-    if (!el) return;
-
-    const total = responses.length;
-    if (total === 0) {
-      el.innerHTML = `<div class="py-6 text-center text-xs text-stone-400">尚無回饋資料</div>`;
-      return;
-    }
-
-    const counts = options.map(opt => ({
-      label: opt,
-      count: responses.filter(r => r[field] === opt).length
-    }));
-    const maxCount = Math.max(...counts.map(c => c.count), 1);
-    const shouldAnim = Boolean(animate) && !prefersReducedMotion();
-
-    el.innerHTML = counts.map(item => {
-      const pct = Math.round((item.count / total) * 100);
-      const isTop = item.count > 0 && item.count === maxCount;
-      const barColor = isTop ? 'bg-[#D93829]' : 'bg-stone-700';
-      return `
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between text-xs">
-            <span class="text-stone-700 font-medium">${escapeHtml(item.label)}</span>
-            <span class="font-mono tabular-nums text-stone-500">${item.count} 筆 (<span class="analytics-pct-num" data-pct-target="${pct}">${shouldAnim ? 0 : pct}</span>%)</span>
-          </div>
-          <div class="w-full h-2 rounded-full bg-stone-200 overflow-hidden">
-            <div class="analytics-bar-fill ${shouldAnim ? 'is-bar-reset' : ''} h-full w-full rounded-full ${barColor}" data-bar-scale="${pct / 100}" style="transform: scaleX(${shouldAnim ? 0 : pct / 100});"></div>
-          </div>
-        </div>
-      `;
-    }).join('');
-
-    if (shouldAnim) {
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          const bars = el.querySelectorAll('.analytics-bar-fill');
-          const pctEls = el.querySelectorAll('.analytics-pct-num');
-          bars.forEach((bar, idx) => {
-            setTimeout(() => {
-              bar.classList.remove('is-bar-reset');
-              bar.style.transform = `scaleX(${bar.dataset.barScale})`;
-            }, idx * 85);
-          });
-          pctEls.forEach((pEl, idx) => {
-            const targetPct = parseInt(pEl.dataset.pctTarget || '0', 10);
-            setTimeout(() => animateCountUp(pEl, targetPct, '', 640), idx * 85);
-          });
-        });
-      });
-    }
-  }
-
-  function getTopValue(responses, field) {
-    if (responses.length === 0) return '尚無資料';
-    const map = {};
-    for (const r of responses) {
-      map[r[field]] = (map[r[field]] || 0) + 1;
-    }
-    return Object.entries(map).sort((a, b) => b[1] - a[1])[0][0];
-  }
-
   function renderAnalytics(animate) {
     const list = state.surveyResponses || [];
     const total = list.length;
+    const cfg = { ...DEFAULT_STATE.displaySettings, ...(state.displaySettings || {}) };
+    const hiddenSet = new Set(cfg.hiddenQuestionIds || []);
 
+    const placeholder = document.getElementById('analytics-placeholder');
+    const placeholderText = placeholder ? placeholder.querySelector('p') : null;
+    const wrap = document.getElementById('analytics-dynamic-wrap');
+    const totalCard = document.getElementById('stat-total-card');
     const totalEl = document.getElementById('stat-total-count');
-    const topLivingEl = document.getElementById('stat-top-living');
-    const topAgeEl = document.getElementById('stat-top-age');
-    const emptyBanner = document.getElementById('analytics-empty-banner');
-    const feedbackCard = document.getElementById('analytics-feedback-card');
-    const feedbackList = document.getElementById('analytics-feedback-list');
+
+    if (cfg.publicVisible === false) {
+      if (placeholder) placeholder.classList.remove('hidden');
+      if (placeholderText) placeholderText.textContent = '數據統計整理中，敬請期待';
+      if (wrap) wrap.classList.add('hidden');
+      if (totalCard) totalCard.classList.add('hidden');
+      return;
+    }
+
+    const chartQuestions = (state.customQuestions || []).filter(
+      q => q && q.title && !hiddenSet.has(q.id) && (
+        q.type === 'rating' ||
+        ((q.type === 'single' || q.type === 'multi') && Array.isArray(q.options) && q.options.length > 0)
+      )
+    );
+
+    if (total === 0 || chartQuestions.length === 0) {
+      if (placeholder) placeholder.classList.remove('hidden');
+      if (placeholderText) placeholderText.textContent = '尚無數據';
+      if (wrap) wrap.classList.add('hidden');
+      if (totalCard) totalCard.classList.add('hidden');
+      return;
+    }
+
+    if (placeholder) placeholder.classList.add('hidden');
+    if (wrap) wrap.classList.remove('hidden');
+    if (totalCard) totalCard.classList.toggle('hidden', cfg.showTotalCount === false);
 
     if (totalEl) {
       if (animate) {
@@ -991,48 +936,368 @@
         totalEl.textContent = String(total);
       }
     }
-    if (topLivingEl) topLivingEl.textContent = getTopValue(list, 'living');
-    if (topAgeEl) topAgeEl.textContent = getTopValue(list, 'age');
-    if (emptyBanner) emptyBanner.classList.toggle('hidden', total > 0);
 
-    renderBarGroup('chart-living', LIVING_OPTIONS, list, 'living', animate);
-    renderBarGroup('chart-age', AGE_OPTIONS, list, 'age', animate);
-    renderBarGroup('chart-gender', GENDER_OPTIONS, list, 'gender', animate);
-    renderTroubleBarGroup('chart-troubles', list, animate);
+    renderCustomAnalyticsCharts(list, animate, cfg, chartQuestions);
+  }
 
-    const commentedList = list.filter(item => (item.comment || '').trim().length > 0);
-    if (feedbackCard) {
-      feedbackCard.classList.toggle('hidden', commentedList.length === 0);
+  function formatStatMeta(count, pct, cfg, shouldAnim) {
+    const parts = [];
+    if (cfg.showCount !== false) parts.push(`${count} 人`);
+    if (cfg.showPercent !== false) {
+      parts.push(`(<span class="analytics-pct-num" data-pct-target="${pct}">${shouldAnim ? 0 : pct}</span>%)`);
     }
-    if (feedbackList) {
-      if (commentedList.length === 0) {
-        feedbackList.innerHTML = '';
+    return parts.join(' ');
+  }
+
+  function renderDonutSvg(items, centerMain, centerSub) {
+    const palette = ['#D93829', '#1A1918', '#5E5B55', '#8C857B', '#B5AEA3', '#D4CFC5', '#A85549', '#3F3D39'];
+    const sum = items.reduce((a, b) => a + b.count, 0);
+    if (sum === 0) return '';
+    const r = 44;
+    const circ = 2 * Math.PI * r;
+    let offset = 0;
+    const segs = items.map((item, idx) => {
+      const len = (item.count / sum) * circ;
+      const color = palette[idx % palette.length];
+      const seg = `<circle cx="56" cy="56" r="${r}" fill="none" stroke="${color}" stroke-width="12" stroke-dasharray="${len.toFixed(2)} ${(circ - len).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" />`;
+      offset += len;
+      return seg;
+    }).join('');
+    return `
+      <div class="relative w-32 h-32 shrink-0 flex items-center justify-center">
+        <svg viewBox="0 0 112 112" class="w-full h-full -rotate-90" aria-hidden="true">${segs}</svg>
+        <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+          <span class="text-lg font-bold font-mono tabular-nums text-stone-900 leading-none">${centerMain}</span>
+          ${centerSub ? `<span class="text-xs text-stone-400 mt-1 leading-none">${centerSub}</span>` : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderCustomAnalyticsCharts(responses, animate, cfg, chartQuestions) {
+    const container = document.getElementById('analytics-custom-charts');
+    if (!container) return;
+
+    if (!chartQuestions || chartQuestions.length === 0) {
+      container.innerHTML = '';
+      return;
+    }
+
+    const shouldAnim = Boolean(animate) && !prefersReducedMotion();
+    const style = cfg.chartStyle || 'bar';
+    const palette = ['#D93829', '#1A1918', '#5E5B55', '#8C857B', '#B5AEA3', '#D4CFC5', '#A85549', '#3F3D39'];
+
+    container.className = style === 'donut'
+      ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-start'
+      : 'space-y-6';
+
+    container.innerHTML = chartQuestions.map(q => {
+      const answered = responses.filter(r => {
+        const found = (r.customAnswers || []).find(a => a.qId === q.id);
+        if (!found) return false;
+        return Array.isArray(found.answer) ? found.answer.length > 0 : Boolean(String(found.answer || '').trim());
+      });
+      const total = answered.length;
+
+      let items = [];
+      let badgeHtml = `<span class="text-xs text-stone-400 shrink-0">${q.type === 'multi' ? '可複選統計' : '單選統計'}</span>`;
+      let donutCenterMain = '';
+      let donutCenterSub = '';
+
+      if (q.type === 'rating') {
+        const scores = answered.map(r => {
+          const found = (r.customAnswers || []).find(a => a.qId === q.id);
+          return Math.max(1, Math.min(5, parseInt(found.answer, 10) || 0));
+        }).filter(n => n >= 1 && n <= 5);
+        const avg = scores.length ? (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1) : '0.0';
+        badgeHtml = scores.length
+          ? `<span class="text-xs font-mono font-bold text-[#D93829] shrink-0">平均 ${avg} / 5.0 ♥</span>`
+          : `<span class="text-xs text-stone-400 shrink-0">1-5 顆紅心</span>`;
+        donutCenterMain = avg;
+        donutCenterSub = '/ 5.0 ♥';
+        items = [5, 4, 3, 2, 1].map(lv => ({
+          label: `${lv} 顆心`,
+          labelHtml: style === 'donut'
+            ? `<span class="font-medium text-stone-700 font-mono tabular-nums">${lv} <span class="text-[#D93829]">♥</span></span>`
+            : `<span class="tracking-wider"><span class="text-[#D93829]">${'♥'.repeat(lv)}</span><span class="text-stone-300">${'♥'.repeat(5 - lv)}</span> <span class="text-stone-500 ml-1">${lv} 顆心</span></span>`,
+          count: scores.filter(s => s === lv).length,
+          denom: scores.length || 1
+        }));
       } else {
-        feedbackList.innerHTML = commentedList.slice(0, 20).map(item => `
-          <div class="py-3.5 border-b border-stone-200 last:border-b-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm">
-            <p class="text-stone-800 leading-relaxed">${escapeHtml(item.comment.trim())}</p>
-            <span class="font-mono text-xs text-stone-400 shrink-0">${escapeHtml(item.timestamp)}</span>
-          </div>
-        `).join('');
+        items = (q.options || []).map(opt => ({
+          label: opt,
+          labelHtml: `<span class="text-stone-700 font-medium">${escapeHtml(opt)}</span>`,
+          count: answered.filter(r => {
+            const found = (r.customAnswers || []).find(a => a.qId === q.id);
+            if (!found) return false;
+            return Array.isArray(found.answer) ? found.answer.includes(opt) : found.answer === opt;
+          }).length,
+          denom: total || 1
+        }));
+      }
+
+      if (cfg.sortOrder === 'desc') {
+        items = [...items].sort((a, b) => b.count - a.count);
+      }
+
+      let bodyHtml = `<div class="py-6 text-center text-xs text-stone-400">尚無回饋資料</div>`;
+      if (total > 0) {
+        const maxCount = Math.max(...items.map(c => c.count), 1);
+        if (q.type !== 'rating') {
+          const topPct = Math.round((maxCount / (items[0]?.denom || 1)) * 100);
+          donutCenterMain = `${topPct}%`;
+          donutCenterSub = '最高比例';
+        }
+
+        if (style === 'cards') {
+          bodyHtml = `<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">` + items.map(item => {
+            const pct = Math.round((item.count / item.denom) * 100);
+            const isTop = item.count > 0 && item.count === maxCount;
+            return `
+              <div class="p-4 rounded-xl border ${isTop ? 'border-[#D93829]/40 bg-[#D93829]/5' : 'border-stone-200 bg-stone-50/60'} space-y-1.5">
+                <div class="text-xs leading-snug">${item.labelHtml}</div>
+                <div class="text-xl font-bold font-mono tabular-nums ${isTop ? 'text-[#D93829]' : 'text-stone-900'}">
+                  ${cfg.showPercent !== false ? `<span class="analytics-pct-num" data-pct-target="${pct}">${shouldAnim ? 0 : pct}</span>%` : `${item.count} 人`}
+                </div>
+                ${(cfg.showCount !== false && cfg.showPercent !== false) ? `<div class="text-xs font-mono text-stone-400">${item.count} 人</div>` : ''}
+              </div>
+            `;
+          }).join('') + `</div>`;
+        } else if (style === 'donut') {
+          const svg = renderDonutSvg(items, donutCenterMain, donutCenterSub);
+          const legend = items.map((item, idx) => {
+            const pct = Math.round((item.count / item.denom) * 100);
+            const dotColor = palette[idx % palette.length];
+            return `
+              <div class="flex items-start justify-between gap-2 text-xs">
+                <span class="flex items-start gap-2 min-w-0">
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0 mt-1" style="background-color: ${dotColor};"></span>
+                  <span class="leading-relaxed break-words">${item.labelHtml}</span>
+                </span>
+                <span class="font-mono tabular-nums text-stone-500 shrink-0 pt-0.5">${formatStatMeta(item.count, pct, cfg, shouldAnim)}</span>
+              </div>
+            `;
+          }).join('');
+          bodyHtml = `<div class="flex flex-col items-center gap-4 pt-1">${svg}<div class="w-full space-y-2 border-t border-stone-100 pt-3.5">${legend}</div></div>`;
+        } else {
+          const gridClass = q.type === 'rating' ? 'space-y-3' : 'grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3.5';
+          bodyHtml = `<div class="${gridClass}">` + items.map(item => {
+            const pct = Math.round((item.count / item.denom) * 100);
+            const isTop = item.count > 0 && item.count === maxCount;
+            const barColor = isTop ? 'bg-[#D93829]' : 'bg-stone-700';
+            return `
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between text-xs gap-2">
+                  <span>${item.labelHtml}</span>
+                  <span class="font-mono tabular-nums text-stone-500 shrink-0">${formatStatMeta(item.count, pct, cfg, shouldAnim)}</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-stone-200 overflow-hidden">
+                  <div class="analytics-bar-fill ${shouldAnim ? 'is-bar-reset' : ''} h-full w-full rounded-full ${barColor}" data-bar-scale="${pct / 100}" style="transform: scaleX(${shouldAnim ? 0 : pct / 100});"></div>
+                </div>
+              </div>
+            `;
+          }).join('') + `</div>`;
+        }
+      }
+
+      const headerHtml = style === 'donut'
+        ? `<div class="space-y-2">
+            <h2 class="text-[15px] font-bold text-stone-900 leading-relaxed min-w-0 break-words">${escapeHtml(q.title)}</h2>
+            <div class="flex justify-end">${badgeHtml}</div>
+          </div>`
+        : `<div class="flex items-center justify-between gap-3">
+            <h2 class="text-[15px] sm:text-base font-bold text-stone-900 leading-relaxed min-w-0 break-words">${escapeHtml(q.title)}</h2>
+            ${badgeHtml}
+          </div>`;
+
+      return `
+        <div class="paper-card p-5 sm:p-6 space-y-4">
+          ${headerHtml}
+          ${bodyHtml}
+        </div>
+      `;
+    }).join('');
+
+    if (shouldAnim) {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          const bars = container.querySelectorAll('.analytics-bar-fill');
+          const pctEls = container.querySelectorAll('.analytics-pct-num');
+          bars.forEach((bar, idx) => {
+            setTimeout(() => {
+              bar.classList.remove('is-bar-reset');
+              bar.style.transform = `scaleX(${bar.dataset.barScale})`;
+            }, idx * 70);
+          });
+          pctEls.forEach((pEl, idx) => {
+            const targetPct = parseInt(pEl.dataset.pctTarget || '0', 10);
+            setTimeout(() => animateCountUp(pEl, targetPct, '', 640), idx * 70);
+          });
+        });
+      });
+    }
+  }
+
+  window.selectHeartRating = function (qId, score) {
+    playClickSound();
+    const input = document.getElementById(`custom-q-rating-${qId}`);
+    if (input) input.value = String(score);
+    const group = document.getElementById(`heart-group-${qId}`);
+    if (group) {
+      group.querySelectorAll('.heart-rate-btn').forEach(btn => {
+        const val = parseInt(btn.getAttribute('data-heart-val') || '0', 10);
+        const filled = val <= score;
+        btn.classList.toggle('text-[#D93829]', filled);
+        btn.classList.toggle('text-stone-300', !filled);
+        btn.classList.toggle('scale-110', val === score);
+        btn.setAttribute('aria-pressed', filled ? 'true' : 'false');
+      });
+    }
+    const readout = document.getElementById(`heart-readout-${qId}`);
+    if (readout) readout.textContent = `${score} / 5 顆心`;
+  };
+
+  window.handleDynamicOptionChange = function (qId, inputEl) {
+    playClickSound();
+    const questions = state.customQuestions || [];
+    const q = questions.find(item => item.id === qId);
+    if (!q) return;
+
+    // 1. 跳題邏輯（例如 Q1 選「獨居（無同住者）」直接跳至提交表單）
+    if (q.skipAllIfValue) {
+      const isSkip = inputEl.checked && inputEl.value === q.skipAllIfValue;
+      const notice = document.getElementById('survey-skip-notice');
+      if (notice) notice.classList.toggle('hidden', !isSkip);
+      document.querySelectorAll('#survey-custom-questions-container .survey-q-block').forEach((block, idx) => {
+        if (idx > 0) block.classList.toggle('hidden', isSkip);
+      });
+    }
+
+    // 2. 多選題互斥與最多選取數量限制（例如 Q3 限選 1-3 項、互斥「以上皆無」）
+    if (q.type === 'multi') {
+      const form = document.getElementById('survey-step-form');
+      if (!form) return;
+      const allCbs = Array.from(form.querySelectorAll(`input[name="custom-q-${qId}"]`));
+      if (q.exclusiveOption) {
+        if (inputEl.value === q.exclusiveOption && inputEl.checked) {
+          allCbs.forEach(cb => { if (cb.value !== q.exclusiveOption) cb.checked = false; });
+        } else if (inputEl.value !== q.exclusiveOption && inputEl.checked) {
+          const exc = allCbs.find(cb => cb.value === q.exclusiveOption);
+          if (exc) exc.checked = false;
+        }
+      }
+      if (q.maxSelect && q.maxSelect > 0) {
+        const checked = allCbs.filter(cb => cb.checked);
+        if (checked.length > q.maxSelect) {
+          inputEl.checked = false;
+          showToast(`此題最多限選 ${q.maxSelect} 項`);
+        }
       }
     }
+  };
+
+  function renderSurveyCustomQuestions() {
+    const emptyEl = document.getElementById('survey-empty-state');
+    const flowWrap = document.getElementById('survey-flow-wrapper');
+    const container = document.getElementById('survey-custom-questions-container');
+    if (!container) return;
+
+    const questions = state.customQuestions || [];
+    if (questions.length === 0) {
+      if (emptyEl) emptyEl.classList.remove('hidden');
+      if (flowWrap) flowWrap.classList.add('hidden');
+      container.innerHTML = '';
+      return;
+    }
+
+    if (emptyEl) emptyEl.classList.add('hidden');
+    if (flowWrap) flowWrap.classList.remove('hidden');
+
+    container.innerHTML = questions.map((q, idx) => {
+      const qNum = idx + 1;
+      const reqMark = q.required ? '<span class="text-[#D93829] ml-0.5">*</span>' : '';
+      const multiHint = q.maxSelect ? `（複選，限選 1-${q.maxSelect} 項）` : '（可複選）';
+      const typeHint = q.type === 'multi'
+        ? multiHint
+        : (q.type === 'rating' ? '（1-5 顆紅心）' : (q.type === 'text' ? (q.required ? '' : '（選填）') : ''));
+
+      const sectionHtml = q.section
+        ? `<div class="pt-4 first:pt-0 pb-1 border-b border-stone-200"><span class="text-xs font-bold tracking-wide text-[#D93829]">${escapeHtml(q.section)}</span></div>`
+        : '';
+
+      const skipNoticeHtml = (idx === 0 && q.skipAllIfValue)
+        ? `<div id="survey-skip-notice" class="hidden p-4 rounded-xl bg-stone-50 border border-stone-200 text-xs sm:text-sm text-stone-600">因您目前為獨居（無同住者），後續同住情境題目已自動略過，請直接點擊下方「送出問卷回饋」即可！</div>`
+        : '';
+
+      if (q.type === 'text') {
+        const ph = q.placeholder || '請輸入您的回答（限 200 字內）...';
+        return `
+          <div class="survey-q-block space-y-3">
+            ${sectionHtml}
+            <div class="space-y-1.5">
+              <label for="custom-q-text-${escapeHtml(q.id)}" class="text-sm font-bold text-stone-900 block leading-relaxed">Q${qNum}. ${escapeHtml(q.title)}${typeHint}${reqMark}</label>
+              <textarea id="custom-q-text-${escapeHtml(q.id)}" rows="3" maxlength="200" placeholder="${escapeHtml(ph)}" class="w-full px-3 py-2 text-sm rounded-lg border border-stone-200 bg-white focus:outline-none focus:border-stone-900 resize-none"></textarea>
+            </div>
+          </div>
+        `;
+      }
+
+      if (q.type === 'rating') {
+        const heartsHtml = [1, 2, 3, 4, 5].map(n => `
+          <button type="button" data-heart-val="${n}" onclick="selectHeartRating('${escapeHtml(q.id)}', ${n})" aria-label="${n} 顆心" aria-pressed="false" class="heart-rate-btn tactile-btn text-3xl sm:text-4xl leading-none text-stone-300 hover:text-[#D93829]/80 transition-all duration-150 px-1 py-1">
+            ♥
+          </button>
+        `).join('');
+        return `
+          <div class="survey-q-block space-y-3">
+            ${sectionHtml}
+            <fieldset class="space-y-3">
+              <div class="flex items-start justify-between gap-2">
+                <legend class="text-sm font-bold text-stone-900 leading-relaxed">Q${qNum}. ${escapeHtml(q.title)}${typeHint}${reqMark}</legend>
+                <span id="heart-readout-${escapeHtml(q.id)}" class="text-xs font-mono text-stone-400 shrink-0 pt-0.5">尚未評分</span>
+              </div>
+              <input type="hidden" id="custom-q-rating-${escapeHtml(q.id)}" value="" />
+              <div class="p-4 rounded-xl border border-stone-200 bg-white space-y-2">
+                <div id="heart-group-${escapeHtml(q.id)}" class="flex items-center justify-center gap-2 sm:gap-3">
+                  ${heartsHtml}
+                </div>
+                ${(q.minLabel || q.maxLabel) ? `
+                  <div class="flex items-center justify-between gap-2 text-xs text-stone-500 pt-1">
+                    <span>${escapeHtml(q.minLabel || '')}</span>
+                    <span class="text-right">${escapeHtml(q.maxLabel || '')}</span>
+                  </div>
+                ` : ''}
+              </div>
+            </fieldset>
+          </div>
+        `;
+      }
+
+      const inputType = q.type === 'multi' ? 'checkbox' : 'radio';
+      const gridCols = (q.options || []).some(o => o.length > 16) ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2';
+      const optsHtml = (q.options || []).map(opt => `
+        <label class="survey-option-card cursor-pointer p-3.5 rounded-xl border border-stone-200 bg-white text-sm flex items-center gap-2.5">
+          <input type="${inputType}" name="custom-q-${escapeHtml(q.id)}" value="${escapeHtml(opt)}" onchange="handleDynamicOptionChange('${escapeHtml(q.id)}', this)" class="accent-[#D93829] shrink-0" />
+          <span class="leading-snug">${escapeHtml(opt)}</span>
+        </label>
+      `).join('');
+
+      return `
+        <div class="survey-q-block space-y-3">
+          ${sectionHtml}
+          <fieldset class="space-y-3">
+            <legend class="text-sm font-bold text-stone-900 leading-relaxed">Q${qNum}. ${escapeHtml(q.title)}${typeHint}${reqMark}</legend>
+            <div class="grid ${gridCols} gap-2.5">${optsHtml}</div>
+          </fieldset>
+          ${skipNoticeHtml}
+        </div>
+      `;
+    }).join('');
   }
 
   // ==========================================
-  // 7. 第四頁：團隊介紹（同行條列 + 後台動態成員與自訂小欄位）
+  // 7. 第四頁：團隊介紹（同行條列，資料由管理員後台雲端同步）
   // ==========================================
-  function createDefaultTeamMember() {
-    return {
-      id: Date.now() + Math.floor(Math.random() * 1000),
-      fields: [
-        { label: '職位', value: '' },
-        { label: '姓名', value: '' },
-        { label: '學號', value: '' },
-        { label: '介紹', value: '' }
-      ]
-    };
-  }
-
   function normalizeTeamMember(raw) {
     if (raw && Array.isArray(raw.fields)) {
       return {
@@ -1097,85 +1362,8 @@
     `;
   }
 
-  // 後台動態成員與小欄位管理
-  let draftTeamBlocks = [];
-
-  function renderAdminTeamEditor() {
-    const listEl = document.getElementById('admin-team-blocks-list');
-    if (!listEl) return;
-
-    if (draftTeamBlocks.length === 0) {
-      draftTeamBlocks = [createDefaultTeamMember()];
-    }
-
-    listEl.innerHTML = draftTeamBlocks.map((member, mIdx) => `
-      <div class="p-3.5 rounded-xl border border-stone-200 bg-stone-50 space-y-2.5">
-        <div class="flex items-center justify-between pb-1 border-b border-stone-200/80">
-          <span class="text-xs font-mono text-stone-500">成員 #${mIdx + 1}</span>
-          <button type="button" onclick="removeAdminTeamBlock(${mIdx})" class="text-xs text-stone-400 hover:text-[#D93829]" title="刪除此成員">
-            刪除成員 ✕
-          </button>
-        </div>
-        <div class="space-y-2">
-          ${member.fields.map((f, fIdx) => `
-            <div class="flex items-center gap-2">
-              <input type="text" value="${escapeHtml(f.label)}" oninput="updateAdminTeamField(${mIdx}, ${fIdx}, 'label', this.value)" placeholder="欄位名" aria-label="小欄位名稱" class="w-20 sm:w-24 shrink-0 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-stone-200 bg-white focus:outline-none focus:border-stone-900" />
-              <input type="text" value="${escapeHtml(f.value)}" oninput="updateAdminTeamField(${mIdx}, ${fIdx}, 'value', this.value)" placeholder="輸入內容..." aria-label="小欄位內容" class="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-lg border border-stone-200 bg-white focus:outline-none focus:border-stone-900" />
-              <button type="button" onclick="removeAdminTeamField(${mIdx}, ${fIdx})" class="shrink-0 px-1.5 py-1 text-xs text-stone-400 hover:text-[#D93829]" title="刪除此小欄位" aria-label="刪除此小欄位">✕</button>
-            </div>
-          `).join('')}
-        </div>
-        <div class="pt-1">
-          <button type="button" onclick="addAdminTeamField(${mIdx})" class="tactile-btn px-2.5 py-1 rounded-md border border-dashed border-stone-300 bg-white text-xs text-stone-600 hover:text-stone-900 hover:border-stone-500">
-            + 新增小欄位
-          </button>
-        </div>
-      </div>
-    `).join('');
-  }
-
-  window.addAdminTeamBlock = function () {
-    playClickSound();
-    draftTeamBlocks.push(createDefaultTeamMember());
-    renderAdminTeamEditor();
-  };
-
-  window.removeAdminTeamBlock = function (index) {
-    playClickSound();
-    draftTeamBlocks.splice(index, 1);
-    if (draftTeamBlocks.length === 0) {
-      draftTeamBlocks.push(createDefaultTeamMember());
-    }
-    renderAdminTeamEditor();
-  };
-
-  window.addAdminTeamField = function (memberIdx) {
-    playClickSound();
-    if (draftTeamBlocks[memberIdx]) {
-      draftTeamBlocks[memberIdx].fields.push({ label: '', value: '' });
-      renderAdminTeamEditor();
-    }
-  };
-
-  window.removeAdminTeamField = function (memberIdx, fieldIdx) {
-    playClickSound();
-    if (draftTeamBlocks[memberIdx]) {
-      draftTeamBlocks[memberIdx].fields.splice(fieldIdx, 1);
-      if (draftTeamBlocks[memberIdx].fields.length === 0) {
-        draftTeamBlocks[memberIdx].fields.push({ label: '', value: '' });
-      }
-      renderAdminTeamEditor();
-    }
-  };
-
-  window.updateAdminTeamField = function (memberIdx, fieldIdx, key, val) {
-    if (draftTeamBlocks[memberIdx] && draftTeamBlocks[memberIdx].fields[fieldIdx]) {
-      draftTeamBlocks[memberIdx].fields[fieldIdx][key] = val;
-    }
-  };
-
   // ==========================================
-  // 8. 第五頁：體驗表單（同意閘門 -> 選擇題 -> 感謝）
+  // 8. 第五頁：表單（同意閘門 -> 動態題目 -> 感謝）
   // ==========================================
   window.acceptSurveyConsent = function () {
     playClickSound();
@@ -1201,67 +1389,68 @@
     if (stepDeclined) stepDeclined.classList.remove('hidden');
   };
 
-  window.handleTroubleChange = function (changedCb) {
-    playClickSound();
-    const form = document.getElementById('survey-step-form');
-    if (!form) return;
-    const allCbs = Array.from(form.querySelectorAll('input[name="survey-troubles"]'));
-    const exclusiveVal = '目前住得很順，沒什麼困擾';
-
-    if (changedCb.value === exclusiveVal && changedCb.checked) {
-      allCbs.forEach(cb => {
-        if (cb.value !== exclusiveVal) cb.checked = false;
-      });
-    } else if (changedCb.value !== exclusiveVal && changedCb.checked) {
-      const exc = allCbs.find(cb => cb.value === exclusiveVal);
-      if (exc) exc.checked = false;
-    }
-
-    const otherCb = allCbs.find(cb => cb.value === '其他');
-    const otherWrap = document.getElementById('survey-trouble-other-wrap');
-    const otherInput = document.getElementById('survey-trouble-other');
-    if (otherWrap) {
-      const showOther = Boolean(otherCb && otherCb.checked);
-      otherWrap.classList.toggle('hidden', !showOther);
-      if (showOther && otherInput && changedCb.value === '其他') {
-        setTimeout(() => otherInput.focus(), 40);
-      } else if (!showOther && otherInput) {
-        otherInput.value = '';
-      }
-    }
-  };
-
   window.submitSurveyForm = async function (e) {
     e.preventDefault();
     const form = e.target;
-    const living = form.querySelector('input[name="survey-living"]:checked')?.value;
-    const age = form.querySelector('input[name="survey-age"]:checked')?.value;
-    const gender = form.querySelector('input[name="survey-gender"]:checked')?.value;
-    const troubles = Array.from(form.querySelectorAll('input[name="survey-troubles"]:checked')).map(cb => cb.value);
-    const troubleOther = troubles.includes('其他')
-      ? (document.getElementById('survey-trouble-other')?.value || '').trim().slice(0, 100)
-      : '';
-    const comment = (document.getElementById('survey-comment')?.value || '').trim();
+    const questions = state.customQuestions || [];
+    if (questions.length === 0) return;
 
-    if (!living || !age || !gender) {
-      showToast('請完整填寫居住模式、年齡段與性別三個選擇題');
-      return;
-    }
+    const customAnswers = [];
+    let skippedRest = false;
+    for (let i = 0; i < questions.length; i++) {
+      const q = questions[i];
+      if (skippedRest && i > 0) break;
 
-    if (troubles.length === 0) {
-      showToast('請至少勾選一項居住困擾（或選擇「目前住得很順，沒什麼困擾」）');
-      return;
+      if (q.type === 'text') {
+        const val = (document.getElementById(`custom-q-text-${q.id}`)?.value || '').trim().slice(0, 200);
+        if (q.required && !val) {
+          showToast(`請填寫必填題目：Q${i + 1}`);
+          return;
+        }
+        if (val) {
+          customAnswers.push({ qId: q.id, title: q.title, type: q.type, answer: val });
+        }
+      } else if (q.type === 'rating') {
+        const val = (document.getElementById(`custom-q-rating-${q.id}`)?.value || '').trim();
+        if (q.required && !val) {
+          showToast(`請點選紅心評分：Q${i + 1}`);
+          return;
+        }
+        if (val) {
+          customAnswers.push({ qId: q.id, title: q.title, type: q.type, answer: val });
+        }
+      } else if (q.type === 'multi') {
+        const vals = Array.from(form.querySelectorAll(`input[name="custom-q-${q.id}"]:checked`)).map(el => el.value);
+        if (q.required && vals.length === 0) {
+          showToast(`請至少勾選一項：Q${i + 1}`);
+          return;
+        }
+        if (q.maxSelect && vals.length > q.maxSelect) {
+          showToast(`Q${i + 1} 最多限選 ${q.maxSelect} 項`);
+          return;
+        }
+        if (vals.length > 0) {
+          customAnswers.push({ qId: q.id, title: q.title, type: q.type, answer: vals });
+        }
+      } else {
+        const val = form.querySelector(`input[name="custom-q-${q.id}"]:checked`)?.value || '';
+        if (q.required && !val) {
+          showToast(`請選擇必填題目：Q${i + 1}`);
+          return;
+        }
+        if (val) {
+          customAnswers.push({ qId: q.id, title: q.title, type: q.type, answer: val });
+          if (q.skipAllIfValue && val === q.skipAllIfValue) {
+            skippedRest = true;
+          }
+        }
+      }
     }
 
     playEinkSound();
     const nowMs = Date.now();
     const entry = {
-      living,
-      age,
-      gender,
-      troubles,
-      troubleOther,
-      comment: comment.slice(0, 300),
+      customAnswers,
       timestamp: new Date().toLocaleString('zh-TW', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }),
       createdAtMs: nowMs
     };
@@ -1283,10 +1472,10 @@
     }
 
     form.reset();
-    document.getElementById('survey-trouble-other-wrap')?.classList.add('hidden');
+    renderSurveyCustomQuestions();
     document.getElementById('survey-step-form')?.classList.add('hidden');
     document.getElementById('survey-step-thanks')?.classList.remove('hidden');
-    showToast(savedToCloud ? '已即時同步至雲端回饋分析' : '已匯入至「回饋分析」數據頁');
+    showToast(savedToCloud ? '已即時同步至雲端數據' : '已記錄您的表單回饋');
   };
 
   window.resetSurveyFlow = function () {
@@ -1316,251 +1505,6 @@
     window.closePreorderModal();
     showToast('已收到體驗預約申請');
     e.target.reset();
-  };
-
-  window.requestAdminAccess = function () {
-    playClickSound();
-    if (auth && auth.currentUser && auth.currentUser.email === ADMIN_EMAIL) {
-      window.openAdminDrawer();
-      return;
-    }
-    const modal = document.getElementById('admin-auth-modal');
-    if (modal) {
-      modal.classList.remove('hidden');
-      const pass = document.getElementById('admin-password-input');
-      if (pass) {
-        pass.value = '';
-        setTimeout(() => pass.focus(), 50);
-      }
-    }
-  };
-
-  window.closeAdminAuthModal = function () {
-    playClickSound();
-    document.getElementById('admin-auth-modal')?.classList.add('hidden');
-  };
-
-  window.submitAdminAuth = async function (e) {
-    e.preventDefault();
-    const input = document.getElementById('admin-password-input');
-    const submitBtn = document.getElementById('admin-auth-submit-btn');
-    const password = input ? input.value : '';
-    if (!password) return;
-
-    if (!auth) {
-      showToast('雲端驗證服務尚未載入，請檢查網路連線');
-      return;
-    }
-
-    if (submitBtn) {
-      submitBtn.disabled = true;
-      submitBtn.textContent = '驗證中...';
-    }
-
-    try {
-      await auth.signInWithEmailAndPassword(ADMIN_EMAIL, password);
-      playClickSound();
-      window.closeAdminAuthModal();
-      window.openAdminDrawer();
-      showToast('管理員驗證成功');
-    } catch (err) {
-      console.warn('Admin auth failed:', err.code || err);
-      if (err && err.code === 'auth/too-many-requests') {
-        showToast('嘗試次數過多，請稍後再試');
-      } else {
-        showToast('密碼錯誤，請重新輸入');
-      }
-      if (input) {
-        input.value = '';
-        input.focus();
-      }
-    } finally {
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = '驗證';
-      }
-    }
-  };
-
-  window.logoutAdmin = async function () {
-    playClickSound();
-    if (auth && auth.currentUser) {
-      try {
-        await auth.signOut();
-      } catch (err) {
-        console.warn('Admin signOut failed:', err);
-      }
-    }
-    window.closeAdminDrawer();
-    showToast('已登出管理員帳號');
-  };
-
-  window.openAdminDrawer = function () {
-    const drawer = document.getElementById('admin-drawer');
-    const backdrop = document.getElementById('admin-backdrop');
-    if (drawer && backdrop) {
-      drawer.classList.remove('translate-x-full');
-      backdrop.classList.remove('hidden');
-
-      const tagInput = document.getElementById('cms-tag-input');
-      const annInput = document.getElementById('cms-announcement-input');
-      if (tagInput) tagInput.value = state.cms.tag || '';
-      if (annInput) annInput.value = state.cms.announcement || '';
-
-      draftTeamBlocks = (state.teamBlocks && state.teamBlocks.length > 0)
-        ? state.teamBlocks.map(m => JSON.parse(JSON.stringify(normalizeTeamMember(m))))
-        : [createDefaultTeamMember()];
-      renderAdminTeamEditor();
-      renderAdminSurveyList();
-    }
-  };
-
-  function renderAdminSurveyList() {
-    const listEl = document.getElementById('admin-survey-list');
-    const countEl = document.getElementById('admin-survey-count');
-    const responses = state.surveyResponses || [];
-
-    if (countEl) countEl.textContent = `共 ${responses.length} 筆`;
-    if (!listEl) return;
-
-    if (responses.length === 0) {
-      listEl.innerHTML = `<div class="py-4 text-center text-xs text-stone-400 border border-dashed border-stone-200 rounded-xl">目前尚無表單回覆</div>`;
-      return;
-    }
-
-    listEl.innerHTML = responses.map((item, idx) => {
-      const troubleTags = Array.isArray(item.troubles) && item.troubles.length > 0
-        ? item.troubles.map(t => (t === '其他' && item.troubleOther) ? `其他：${item.troubleOther}` : t)
-        : [];
-      return `
-      <div class="p-3 rounded-xl border border-stone-200 bg-stone-50 flex items-start justify-between gap-2 text-xs">
-        <div class="space-y-1.5 min-w-0">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="font-mono text-stone-400">#${responses.length - idx}</span>
-            <span class="font-medium text-stone-900">${escapeHtml(item.living)}</span>
-            <span class="text-stone-600">${escapeHtml(item.age)}</span>
-            <span class="text-stone-600">${escapeHtml(item.gender)}</span>
-            <span class="font-mono text-stone-400">${escapeHtml(item.timestamp)}</span>
-          </div>
-          ${troubleTags.length > 0 ? `<div class="flex flex-wrap gap-1">${troubleTags.map(tag => `<span class="px-1.5 py-0.5 rounded bg-white border border-stone-200 text-stone-600">${escapeHtml(tag)}</span>`).join('')}</div>` : ''}
-          ${item.comment ? `<p class="text-stone-600 break-words">${escapeHtml(item.comment)}</p>` : ''}
-        </div>
-        <button type="button" onclick="deleteSingleSurveyResponse('${escapeHtml(String(item.id))}')" class="shrink-0 px-2 py-1 rounded-md border border-stone-200 bg-white text-stone-500 hover:text-[#D93829] hover:border-[#D93829] transition-colors" title="刪除此筆回饋">
-          刪除 ✕
-        </button>
-      </div>
-    `;
-    }).join('');
-  }
-
-  window.deleteSingleSurveyResponse = async function (docId) {
-    playClickSound();
-    let deletedCloud = false;
-    if (db && docId) {
-      try {
-        await db.collection('survey_responses').doc(String(docId)).delete();
-        deletedCloud = true;
-      } catch (err) {
-        console.warn('Cloud single survey delete failed:', err);
-      }
-    }
-    state.surveyResponses = (state.surveyResponses || []).filter(r => String(r.id) !== String(docId));
-    saveCurrentState();
-    renderAnalytics();
-    renderAdminSurveyList();
-    showToast(deletedCloud ? '已從 Firebase 雲端刪除此筆回覆' : '已刪除此筆表單回覆');
-  };
-
-  window.closeAdminDrawer = function () {
-    playClickSound();
-    document.getElementById('admin-drawer')?.classList.add('translate-x-full');
-    document.getElementById('admin-backdrop')?.classList.add('hidden');
-  };
-
-  window.saveCmsConfig = async function (e) {
-    if (e) e.preventDefault();
-    playEinkSound();
-
-    const tagInput = document.getElementById('cms-tag-input');
-    const annInput = document.getElementById('cms-announcement-input');
-    state.cms.tag = tagInput ? tagInput.value.trim() : '';
-    state.cms.announcement = annInput ? annInput.value.trim() : '';
-    state.teamBlocks = draftTeamBlocks
-      .map(m => ({
-        id: m.id,
-        fields: (m.fields || [])
-          .map(f => ({ label: (f.label || '').trim(), value: (f.value || '').trim() }))
-          .filter(f => f.label || f.value)
-      }))
-      .filter(m => m.fields.some(f => f.value));
-
-    saveCurrentState();
-    renderCmsView();
-    renderTeamPage();
-
-    let syncedCloud = false;
-    if (db) {
-      try {
-        await db.collection('site_config').doc('main').set({
-          cms: state.cms,
-          teamBlocks: state.teamBlocks,
-          updatedAtMs: Date.now()
-        });
-        syncedCloud = true;
-      } catch (err) {
-        console.warn('Cloud CMS save failed:', err);
-      }
-    }
-
-    window.closeAdminDrawer();
-    showToast(syncedCloud ? '已同步儲存至 Firebase 雲端（全體訪客即時生效）' : '網站微後台與團隊內容已儲存');
-  };
-
-  window.clearSurveyAnalyticsData = async function () {
-    playClickSound();
-    if (db) {
-      try {
-        const snap = await db.collection('survey_responses').get();
-        const batch = db.batch();
-        snap.forEach((doc) => batch.delete(doc.ref));
-        await batch.commit();
-      } catch (err) {
-        console.warn('Cloud survey clear failed:', err);
-      }
-    }
-    state.surveyResponses = [];
-    saveCurrentState();
-    renderAnalytics();
-    renderAdminSurveyList();
-    showToast('已清空所有表單回饋數據');
-  };
-
-  window.clearAllCmsFields = async function () {
-    playClickSound();
-    state.cms = { tag: '', announcement: '' };
-    state.teamBlocks = [];
-    draftTeamBlocks = [createDefaultTeamMember()];
-    saveCurrentState();
-    renderCmsView();
-    renderTeamPage();
-    renderAdminTeamEditor();
-    const tagInput = document.getElementById('cms-tag-input');
-    const annInput = document.getElementById('cms-announcement-input');
-    if (tagInput) tagInput.value = '';
-    if (annInput) annInput.value = '';
-
-    if (db) {
-      try {
-        await db.collection('site_config').doc('main').set({
-          cms: state.cms,
-          teamBlocks: [],
-          updatedAtMs: Date.now()
-        });
-      } catch (err) {
-        console.warn('Cloud CMS clear failed:', err);
-      }
-    }
-    showToast('已清空微後台所有文字欄位');
   };
 
   function renderCmsView() {
@@ -1709,8 +1653,6 @@
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       window.closePreorderModal();
-      window.closeAdminAuthModal();
-      window.closeAdminDrawer();
     }
   });
 
@@ -1725,6 +1667,7 @@
     renderSimulatorDisplay();
     renderNotes();
     renderCmsView();
+    renderSurveyCustomQuestions();
     renderAnalytics();
     renderTeamPage();
     updateLiveClock();
