@@ -1101,6 +1101,104 @@ html.night-ambient .home-hw-layer.layer-glass .text-stone-900 {
   color: var(--color-epd-ink) !important;
 }
 
+/* ======================================================== */
+/* 8. 互動式圓餅圖：懸停扇形放大 + 浮動完整資訊卡              */
+/* ======================================================== */
+.pie-chart-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 6px;
+}
+
+.pie-slice-group {
+  transform-box: fill-box;
+  transform-origin: center;
+  cursor: pointer;
+  outline: none;
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 0.24s ease,
+              filter 0.28s ease;
+}
+
+.pie-chart-wrap.has-hover .pie-slice-group {
+  opacity: 0.62;
+}
+
+.pie-chart-wrap.has-hover .pie-slice-group.is-hovered {
+  opacity: 1;
+  transform: translate(var(--pop-x, 0px), var(--pop-y, 0px)) scale(1.06);
+  filter: drop-shadow(0 8px 14px rgba(25, 24, 22, 0.22));
+}
+
+.pie-tooltip {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translate(-50%, -6px) scale(0.96);
+  z-index: 25;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 170px;
+  max-width: 240px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-ink);
+  color: var(--color-paper);
+  box-shadow: 0 12px 26px rgba(25, 24, 22, 0.24);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pie-tooltip.is-visible {
+  opacity: 1;
+  transform: translate(-50%, -14px) scale(1);
+}
+
+.pie-tooltip-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: var(--radius-pill);
+  margin-top: 4px;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.5);
+}
+
+.pie-tooltip-body {
+  min-width: 0;
+}
+
+.pie-tooltip-label {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-paper);
+  word-break: break-word;
+}
+
+.pie-tooltip-meta {
+  font-size: 11px;
+  margin-top: 2px;
+  color: var(--color-ink-light);
+}
+
+html.night-ambient .pie-tooltip {
+  background-color: var(--hw-frame-ink);
+  color: var(--color-epd-ink);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+}
+
+html.night-ambient .pie-tooltip-label {
+  color: var(--color-epd-ink);
+}
+
+html.night-ambient .pie-tooltip-meta {
+  color: var(--color-epd-muted);
+}
+
 /* 減少動態偏好降級 */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

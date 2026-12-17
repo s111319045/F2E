@@ -963,70 +963,152 @@
     const sum = items.reduce((a, b) => a + b.count, 0);
     if (sum === 0) return '';
 
-    const cx = 100;
-    const cy = 100;
-    const r = 92;
+    const cx = 110;
+    const cy = 110;
+    const r = 90;
     const activeItems = items.map((item, idx) => ({ ...item, origIdx: idx })).filter(it => it.count > 0);
 
     const shortText = (str, maxLen) => {
       const clean = String(str || '').replace(/（.*?）/g, '').trim();
-      const lim = maxLen || 5;
+      const lim = maxLen || 4;
       return clean.length > lim ? clean.slice(0, lim) + '…' : clean;
     };
+
+    const buildTooltipShell = () => `
+      <div class="pie-tooltip" aria-live="polite">
+        <span class="pie-tooltip-dot"></span>
+        <div class="pie-tooltip-body">
+          <div class="pie-tooltip-label"></div>
+          <div class="pie-tooltip-meta font-mono tabular-nums"></div>
+        </div>
+      </div>
+    `;
 
     if (activeItems.length === 1) {
       const only = activeItems[0];
       const pal = palette[only.origIdx % palette.length];
       const pct = Math.round((only.count / only.denom) * 100);
       const subTxt = cfg.showPercent !== false ? `${pct}%` : `${only.count} 人`;
+      const metaTxt = cfg.showCount !== false
+        ? (cfg.showPercent !== false ? `${only.count} 人 (${pct}%)` : `${only.count} 人`)
+        : `${pct}%`;
       return `
-        <svg viewBox="0 0 200 200" class="w-44 h-44 shrink-0" role="img" aria-label="實心圓餅圖">
-          <circle cx="${cx}" cy="${cy}" r="${r}" fill="${pal.bg}" />
-          <text x="${cx}" y="${cy - 6}" text-anchor="middle" fill="${pal.text}" font-size="13" font-weight="600">${escapeHtml(shortText(only.label, 8))}</text>
-          <text x="${cx}" y="${cy + 14}" text-anchor="middle" fill="${pal.text}" font-size="13" font-family="JetBrains Mono, monospace">${escapeHtml(subTxt)}</text>
-        </svg>
+        <div class="pie-chart-wrap">
+          ${buildTooltipShell()}
+          <svg viewBox="0 0 220 220" class="w-52 h-52 shrink-0 overflow-visible" role="img" aria-label="互動式圓餅圖">
+            <g class="pie-slice-group" tabindex="0" style="--pop-x: 0px; --pop-y: 0px;"
+               data-label="${escapeHtml(only.label)}"
+               data-meta="${escapeHtml(metaTxt)}"
+               data-color="${pal.bg}">
+              <circle cx="${cx}" cy="${cy}" r="${r}" fill="${pal.bg}" />
+              <text x="${cx}" y="${cy - 6}" text-anchor="middle" fill="${pal.text}" font-size="13" font-weight="600" pointer-events="none">${escapeHtml(shortText(only.label, 5))}</text>
+              <text x="${cx}" y="${cy + 14}" text-anchor="middle" fill="${pal.text}" font-size="13" font-family="JetBrains Mono, monospace" pointer-events="none">${escapeHtml(subTxt)}</text>
+            </g>
+          </svg>
+        </div>
       `;
     }
 
     let startAngle = -Math.PI / 2;
-    const paths = [];
-    const labels = [];
+    const groups = [];
 
     activeItems.forEach((item) => {
       const ratio = item.count / sum;
       const angle = ratio * Math.PI * 2;
       const endAngle = startAngle + angle;
+      const mid = startAngle + angle / 2;
       const x1 = cx + r * Math.cos(startAngle);
       const y1 = cy + r * Math.sin(startAngle);
       const x2 = cx + r * Math.cos(endAngle);
       const y2 = cy + r * Math.sin(endAngle);
       const largeArc = angle > Math.PI ? 1 : 0;
       const pal = palette[item.origIdx % palette.length];
+      const pct = Math.round((item.count / item.denom) * 100);
+      const subTxt = cfg.showPercent !== false ? `${pct}%` : `${item.count} 人`;
+      const metaTxt = cfg.showCount !== false
+        ? (cfg.showPercent !== false ? `${item.count} 人 (${pct}%)` : `${item.count} 人`)
+        : `${pct}%`;
 
-      paths.push(`<path d="M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z" fill="${pal.bg}" stroke="#FFFFFF" stroke-width="1.2" />`);
+      const popDist = 6;
+      const popX = (Math.cos(mid) * popDist).toFixed(1);
+      const popY = (Math.sin(mid) * popDist).toFixed(1);
 
-      if (ratio >= 0.1) {
-        const mid = startAngle + angle / 2;
-        const lr = ratio >= 0.45 ? r * 0.52 : r * 0.6;
+      let labelSvg = '';
+      if (ratio >= 0.09) {
+        const lr = ratio >= 0.45 ? r * 0.5 : r * 0.6;
         const lx = cx + lr * Math.cos(mid);
         const ly = cy + lr * Math.sin(mid);
-        const pct = Math.round((item.count / item.denom) * 100);
-        const subTxt = cfg.showPercent !== false ? `${pct}%` : `${item.count} 人`;
         const maxChars = ratio >= 0.4 ? 5 : 4;
-        labels.push(`
-          <text x="${lx.toFixed(1)}" y="${(ly - 4).toFixed(1)}" text-anchor="middle" fill="${pal.text}" font-size="11" font-weight="600">${escapeHtml(shortText(item.label, maxChars))}</text>
-          <text x="${lx.toFixed(1)}" y="${(ly + 11).toFixed(1)}" text-anchor="middle" fill="${pal.text}" font-size="11" font-family="JetBrains Mono, monospace">${escapeHtml(subTxt)}</text>
-        `);
+        labelSvg = `
+          <text x="${lx.toFixed(1)}" y="${(ly - 4).toFixed(1)}" text-anchor="middle" fill="${pal.text}" font-size="11" font-weight="600" pointer-events="none">${escapeHtml(shortText(item.label, maxChars))}</text>
+          <text x="${lx.toFixed(1)}" y="${(ly + 11).toFixed(1)}" text-anchor="middle" fill="${pal.text}" font-size="11" font-family="JetBrains Mono, monospace" pointer-events="none">${escapeHtml(subTxt)}</text>
+        `;
       }
+
+      groups.push(`
+        <g class="pie-slice-group" tabindex="0" style="--pop-x: ${popX}px; --pop-y: ${popY}px;"
+           data-label="${escapeHtml(item.label)}"
+           data-meta="${escapeHtml(metaTxt)}"
+           data-color="${pal.bg}">
+          <path d="M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z" fill="${pal.bg}" stroke="#FFFFFF" stroke-width="1.4" />
+          ${labelSvg}
+        </g>
+      `);
       startAngle = endAngle;
     });
 
     return `
-      <svg viewBox="0 0 200 200" class="w-44 h-44 shrink-0" role="img" aria-label="實心圓餅圖">
-        ${paths.join('')}
-        ${labels.join('')}
-      </svg>
+      <div class="pie-chart-wrap">
+        ${buildTooltipShell()}
+        <svg viewBox="0 0 220 220" class="w-52 h-52 shrink-0 overflow-visible" role="img" aria-label="互動式圓餅圖">
+          ${groups.join('')}
+        </svg>
+      </div>
     `;
+  }
+
+  function bindPieInteractions(container) {
+    if (!container) return;
+    const wraps = container.querySelectorAll('.pie-chart-wrap');
+    wraps.forEach((wrap) => {
+      const tooltip = wrap.querySelector('.pie-tooltip');
+      const dot = wrap.querySelector('.pie-tooltip-dot');
+      const labelEl = wrap.querySelector('.pie-tooltip-label');
+      const metaEl = wrap.querySelector('.pie-tooltip-meta');
+      const slices = wrap.querySelectorAll('.pie-slice-group');
+
+      const activate = (slice) => {
+        wrap.classList.add('has-hover');
+        slices.forEach((s) => s.classList.toggle('is-hovered', s === slice));
+        if (tooltip && labelEl && metaEl && dot) {
+          labelEl.textContent = slice.getAttribute('data-label') || '';
+          metaEl.textContent = slice.getAttribute('data-meta') || '';
+          dot.style.backgroundColor = slice.getAttribute('data-color') || '#191816';
+          tooltip.classList.add('is-visible');
+        }
+      };
+
+      const clear = () => {
+        wrap.classList.remove('has-hover');
+        slices.forEach((s) => s.classList.remove('is-hovered'));
+        if (tooltip) tooltip.classList.remove('is-visible');
+      };
+
+      slices.forEach((slice) => {
+        slice.addEventListener('pointerenter', () => activate(slice));
+        slice.addEventListener('focus', () => activate(slice));
+        slice.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (slice.classList.contains('is-hovered')) clear();
+          else activate(slice);
+        });
+      });
+
+      wrap.addEventListener('pointerleave', clear);
+      wrap.addEventListener('focusout', (e) => {
+        if (!wrap.contains(e.relatedTarget)) clear();
+      });
+    });
   }
 
   function renderCustomAnalyticsCharts(responses, animate, cfg, chartQuestions) {
@@ -1040,10 +1122,9 @@
 
     const shouldAnim = Boolean(animate) && !prefersReducedMotion();
     const style = cfg.chartStyle || 'bar';
-    const pieColors = ['#D93829', '#1A1918', '#5E5B55', '#8C857B', '#B5AEA3', '#D4CFC5', '#9E3B30', '#3A3732'];
 
     container.className = style === 'donut'
-      ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-start'
+      ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch auto-rows-fr'
       : 'space-y-6';
 
     container.innerHTML = chartQuestions.map(q => {
@@ -1102,7 +1183,7 @@
             : '';
           if (style === 'donut') {
             const svg = renderPieSvg(items, cfg);
-            bodyHtml = `<div class="flex flex-col items-center gap-2 py-2">${svg}${countHint}</div>`;
+            bodyHtml = `<div class="flex-1 flex flex-col items-center justify-center gap-2 py-2">${svg}${countHint}</div>`;
           } else {
             bodyHtml = `
               <div class="space-y-2.5 pt-1">
@@ -1158,20 +1239,7 @@
           }).join('') + `</div>`;
         } else if (style === 'donut') {
           const svg = renderPieSvg(items, cfg);
-          const legend = items.map((item, idx) => {
-            const pct = Math.round((item.count / item.denom) * 100);
-            const dotColor = pieColors[idx % pieColors.length];
-            return `
-              <div class="flex items-start justify-between gap-2 text-xs">
-                <span class="flex items-start gap-2 min-w-0">
-                  <span class="w-2.5 h-2.5 rounded-full shrink-0 mt-1" style="background-color: ${dotColor};"></span>
-                  <span class="leading-relaxed break-words">${item.labelHtml}</span>
-                </span>
-                <span class="font-mono tabular-nums text-stone-500 shrink-0 pt-0.5">${formatStatMeta(item.count, pct, cfg, shouldAnim)}</span>
-              </div>
-            `;
-          }).join('');
-          bodyHtml = `<div class="flex flex-col items-center gap-4 pt-1">${svg}<div class="w-full space-y-2 border-t border-stone-100 pt-3.5">${legend}</div></div>`;
+          bodyHtml = `<div class="flex-1 flex flex-col items-center justify-center pt-1 pb-2">${svg}</div>`;
         } else {
           const gridClass = 'grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3.5';
           bodyHtml = `<div class="${gridClass}">` + items.map(item => {
@@ -1203,13 +1271,21 @@
             ${badgeHtml}
           </div>`;
 
+      const cardClass = style === 'donut'
+        ? 'paper-card p-5 sm:p-6 h-full flex flex-col gap-4'
+        : 'paper-card p-5 sm:p-6 space-y-4';
+
       return `
-        <div class="paper-card p-5 sm:p-6 space-y-4">
+        <div class="${cardClass}">
           ${headerHtml}
           ${bodyHtml}
         </div>
       `;
     }).join('');
+
+    if (style === 'donut') {
+      bindPieInteractions(container);
+    }
 
     if (shouldAnim) {
       requestAnimationFrame(() => {
