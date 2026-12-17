@@ -945,9 +945,9 @@ html.night-ambient .epd-screen.epd-night .note-author-default {
   box-shadow: 0 6px 20px rgba(217, 56, 41, 0.35);
 }
 
-/* 3D Isometric Hardware Exploded View */
+/* 3D Hardware Exploded View (Upright Horizontal Stack) */
 .home-explode-viewport {
-  perspective: 1100px;
+  perspective: 1000px;
   height: 360px;
   display: flex;
   align-items: center;
@@ -958,12 +958,11 @@ html.night-ambient .epd-screen.epd-night .note-author-default {
 
 .home-explode-stack {
   position: relative;
-  width: 248px;
-  height: 168px;
-  margin-left: -34px;
-  margin-top: -14px;
+  width: 276px;
+  height: 164px;
+  margin-left: -24px;
   transform-style: preserve-3d;
-  transform: rotateX(56deg) rotateZ(-36deg);
+  transform: rotateX(34deg) rotateZ(0deg);
 }
 
 .home-hw-layer {
@@ -977,7 +976,7 @@ html.night-ambient .epd-screen.epd-night .note-author-default {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 13px 15px;
+  padding: 13px 16px;
   cursor: pointer;
 }
 

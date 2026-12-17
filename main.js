@@ -1828,14 +1828,15 @@
 
   function updateHomeExplodeTransforms() {
     const layers = document.querySelectorAll('[data-home-layer]');
-    const baseStep = 38 * homeExplodeFactor;
+    const stepY = 38 * homeExplodeFactor;
+    const stepZ = 22 * homeExplodeFactor;
     layers.forEach((el) => {
       const idx = Number(el.getAttribute('data-home-layer'));
       const isSelected = idx === homeActiveLayer;
-      const zOffset = (2 - idx) * baseStep;
-      const pullX = isSelected ? 78 : 0;
-      const pullY = isSelected ? 44 : 0;
-      el.style.transform = `translate3d(${pullX}px, ${pullY}px, ${zOffset.toFixed(1)}px)`;
+      const offsetY = (idx - 2) * stepY;
+      const offsetZ = (2 - idx) * stepZ;
+      const pullX = isSelected ? 48 : 0;
+      el.style.transform = `translate3d(${pullX}px, ${offsetY.toFixed(1)}px, ${offsetZ.toFixed(1)}px)`;
       el.classList.toggle('is-active', isSelected);
       el.classList.toggle('is-dimmed', !isSelected);
     });
