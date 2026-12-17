@@ -1183,7 +1183,7 @@
             : '';
           if (style === 'donut') {
             const svg = renderPieSvg(items, cfg);
-            bodyHtml = `<div class="flex-1 flex flex-col items-center justify-center gap-2 py-2">${svg}${countHint}</div>`;
+            bodyHtml = `<div class="flex-1 flex flex-col items-center justify-center pt-1 pb-2">${svg}</div>`;
           } else {
             bodyHtml = `
               <div class="space-y-2.5 pt-1">
