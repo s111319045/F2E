@@ -949,28 +949,83 @@
     return parts.join(' ');
   }
 
-  function renderDonutSvg(items, centerMain, centerSub) {
-    const palette = ['#D93829', '#1A1918', '#5E5B55', '#8C857B', '#B5AEA3', '#D4CFC5', '#A85549', '#3F3D39'];
+  function renderPieSvg(items, cfg) {
+    const palette = [
+      { bg: '#D93829', text: '#FFFFFF' },
+      { bg: '#1A1918', text: '#FFFFFF' },
+      { bg: '#5E5B55', text: '#FFFFFF' },
+      { bg: '#8C857B', text: '#FFFFFF' },
+      { bg: '#B5AEA3', text: '#1A1918' },
+      { bg: '#D4CFC5', text: '#1A1918' },
+      { bg: '#9E3B30', text: '#FFFFFF' },
+      { bg: '#3A3732', text: '#FFFFFF' }
+    ];
     const sum = items.reduce((a, b) => a + b.count, 0);
     if (sum === 0) return '';
-    const r = 44;
-    const circ = 2 * Math.PI * r;
-    let offset = 0;
-    const segs = items.map((item, idx) => {
-      const len = (item.count / sum) * circ;
-      const color = palette[idx % palette.length];
-      const seg = `<circle cx="56" cy="56" r="${r}" fill="none" stroke="${color}" stroke-width="12" stroke-dasharray="${len.toFixed(2)} ${(circ - len).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" />`;
-      offset += len;
-      return seg;
-    }).join('');
+
+    const cx = 100;
+    const cy = 100;
+    const r = 92;
+    const activeItems = items.map((item, idx) => ({ ...item, origIdx: idx })).filter(it => it.count > 0);
+
+    const shortText = (str, maxLen) => {
+      const clean = String(str || '').replace(/（.*?）/g, '').trim();
+      const lim = maxLen || 5;
+      return clean.length > lim ? clean.slice(0, lim) + '…' : clean;
+    };
+
+    if (activeItems.length === 1) {
+      const only = activeItems[0];
+      const pal = palette[only.origIdx % palette.length];
+      const pct = Math.round((only.count / only.denom) * 100);
+      const subTxt = cfg.showPercent !== false ? `${pct}%` : `${only.count} 人`;
+      return `
+        <svg viewBox="0 0 200 200" class="w-44 h-44 shrink-0" role="img" aria-label="實心圓餅圖">
+          <circle cx="${cx}" cy="${cy}" r="${r}" fill="${pal.bg}" />
+          <text x="${cx}" y="${cy - 6}" text-anchor="middle" fill="${pal.text}" font-size="13" font-weight="600">${escapeHtml(shortText(only.label, 8))}</text>
+          <text x="${cx}" y="${cy + 14}" text-anchor="middle" fill="${pal.text}" font-size="13" font-family="JetBrains Mono, monospace">${escapeHtml(subTxt)}</text>
+        </svg>
+      `;
+    }
+
+    let startAngle = -Math.PI / 2;
+    const paths = [];
+    const labels = [];
+
+    activeItems.forEach((item) => {
+      const ratio = item.count / sum;
+      const angle = ratio * Math.PI * 2;
+      const endAngle = startAngle + angle;
+      const x1 = cx + r * Math.cos(startAngle);
+      const y1 = cy + r * Math.sin(startAngle);
+      const x2 = cx + r * Math.cos(endAngle);
+      const y2 = cy + r * Math.sin(endAngle);
+      const largeArc = angle > Math.PI ? 1 : 0;
+      const pal = palette[item.origIdx % palette.length];
+
+      paths.push(`<path d="M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z" fill="${pal.bg}" stroke="#FFFFFF" stroke-width="1.2" />`);
+
+      if (ratio >= 0.1) {
+        const mid = startAngle + angle / 2;
+        const lr = ratio >= 0.45 ? r * 0.52 : r * 0.6;
+        const lx = cx + lr * Math.cos(mid);
+        const ly = cy + lr * Math.sin(mid);
+        const pct = Math.round((item.count / item.denom) * 100);
+        const subTxt = cfg.showPercent !== false ? `${pct}%` : `${item.count} 人`;
+        const maxChars = ratio >= 0.4 ? 5 : 4;
+        labels.push(`
+          <text x="${lx.toFixed(1)}" y="${(ly - 4).toFixed(1)}" text-anchor="middle" fill="${pal.text}" font-size="11" font-weight="600">${escapeHtml(shortText(item.label, maxChars))}</text>
+          <text x="${lx.toFixed(1)}" y="${(ly + 11).toFixed(1)}" text-anchor="middle" fill="${pal.text}" font-size="11" font-family="JetBrains Mono, monospace">${escapeHtml(subTxt)}</text>
+        `);
+      }
+      startAngle = endAngle;
+    });
+
     return `
-      <div class="relative w-32 h-32 shrink-0 flex items-center justify-center">
-        <svg viewBox="0 0 112 112" class="w-full h-full -rotate-90" aria-hidden="true">${segs}</svg>
-        <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-          <span class="text-lg font-bold font-mono tabular-nums text-stone-900 leading-none">${centerMain}</span>
-          ${centerSub ? `<span class="text-xs text-stone-400 mt-1 leading-none">${centerSub}</span>` : ''}
-        </div>
-      </div>
+      <svg viewBox="0 0 200 200" class="w-44 h-44 shrink-0" role="img" aria-label="實心圓餅圖">
+        ${paths.join('')}
+        ${labels.join('')}
+      </svg>
     `;
   }
 
@@ -985,7 +1040,7 @@
 
     const shouldAnim = Boolean(animate) && !prefersReducedMotion();
     const style = cfg.chartStyle || 'bar';
-    const palette = ['#D93829', '#1A1918', '#5E5B55', '#8C857B', '#B5AEA3', '#D4CFC5', '#A85549', '#3F3D39'];
+    const pieColors = ['#D93829', '#1A1918', '#5E5B55', '#8C857B', '#B5AEA3', '#D4CFC5', '#9E3B30', '#3A3732'];
 
     container.className = style === 'donut'
       ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-start'
@@ -1001,25 +1056,20 @@
 
       let items = [];
       let badgeHtml = `<span class="text-xs text-stone-400 shrink-0">${q.type === 'multi' ? '可複選統計' : '單選統計'}</span>`;
-      let donutCenterMain = '';
-      let donutCenterSub = '';
+      let avgDisplay = '0.0';
 
       if (q.type === 'rating') {
         const scores = answered.map(r => {
           const found = (r.customAnswers || []).find(a => a.qId === q.id);
           return Math.max(1, Math.min(5, parseInt(found.answer, 10) || 0));
         }).filter(n => n >= 1 && n <= 5);
-        const avg = scores.length ? (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1) : '0.0';
+        avgDisplay = scores.length ? (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1) : '0.0';
         badgeHtml = scores.length
-          ? `<span class="text-xs font-mono font-bold text-[#D93829] shrink-0">平均 ${avg} / 5.0 ♥</span>`
+          ? `<span class="text-xs font-mono font-bold text-[#D93829] shrink-0">平均 ${avgDisplay} / 5.0 ♥</span>`
           : `<span class="text-xs text-stone-400 shrink-0">1-5 顆紅心</span>`;
-        donutCenterMain = avg;
-        donutCenterSub = '/ 5.0 ♥';
         items = [5, 4, 3, 2, 1].map(lv => ({
           label: `${lv} 顆心`,
-          labelHtml: style === 'donut'
-            ? `<span class="font-medium text-stone-700 font-mono tabular-nums">${lv} <span class="text-[#D93829]">♥</span></span>`
-            : `<span class="tracking-wider"><span class="text-[#D93829]">${'♥'.repeat(lv)}</span><span class="text-stone-300">${'♥'.repeat(5 - lv)}</span> <span class="text-stone-500 ml-1">${lv} 顆心</span></span>`,
+          labelHtml: `<span class="font-medium text-stone-700 font-mono tabular-nums">${lv} <span class="text-[#D93829]">♥</span></span>`,
           count: scores.filter(s => s === lv).length,
           denom: scores.length || 1
         }));
@@ -1043,13 +1093,56 @@
       let bodyHtml = `<div class="py-6 text-center text-xs text-stone-400">尚無回饋資料</div>`;
       if (total > 0) {
         const maxCount = Math.max(...items.map(c => c.count), 1);
-        if (q.type !== 'rating') {
-          const topPct = Math.round((maxCount / (items[0]?.denom || 1)) * 100);
-          donutCenterMain = `${topPct}%`;
-          donutCenterSub = '最高比例';
-        }
 
-        if (style === 'cards') {
+        if (q.type === 'rating') {
+          const avgNum = parseFloat(avgDisplay) || 0;
+          const avgScale = Math.max(0, Math.min(1, avgNum / 5));
+          const countHint = cfg.showCount !== false
+            ? `<span class="text-xs font-mono text-stone-400">共 ${total} 人評分</span>`
+            : '';
+          if (style === 'donut') {
+            const svg = renderPieSvg(items, cfg);
+            bodyHtml = `<div class="flex flex-col items-center gap-2 py-2">${svg}${countHint}</div>`;
+          } else {
+            bodyHtml = `
+              <div class="space-y-2.5 pt-1">
+                <div class="flex items-baseline justify-between gap-2">
+                  <span class="text-2xl font-bold font-mono tabular-nums text-[#D93829]">${avgDisplay} <span class="text-sm font-normal text-stone-400">/ 5.0 ♥</span></span>
+                  ${countHint}
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-stone-200 overflow-hidden">
+                  <div class="analytics-bar-fill ${shouldAnim ? 'is-bar-reset' : ''} h-full w-full rounded-full bg-[#D93829]" data-bar-scale="${avgScale}" style="transform: scaleX(${shouldAnim ? 0 : avgScale});"></div>
+                </div>
+              </div>
+            `;
+          }
+        } else if (style === 'column') {
+          const colsHtml = items.map((item) => {
+            const pct = Math.round((item.count / item.denom) * 100);
+            const hPct = Math.max(pct, item.count > 0 ? 6 : 2);
+            const isTop = item.count > 0 && item.count === maxCount;
+            const barColor = isTop ? 'bg-[#D93829]' : 'bg-stone-800';
+            const topVal = cfg.showPercent !== false ? `${pct}%` : `${item.count}人`;
+            const shortOpt = item.label.replace(/（.*?）/g, '').trim();
+            return `
+              <div class="flex-1 min-w-[60px] flex flex-col items-center gap-2">
+                <span class="text-xs font-mono tabular-nums ${isTop ? 'text-[#D93829] font-bold' : 'text-stone-500'}">${topVal}</span>
+                <div class="w-full max-w-[44px] h-36 bg-stone-100 rounded-t-lg flex items-end overflow-hidden">
+                  <div class="analytics-col-fill w-full rounded-t-lg ${barColor} transition-transform duration-700 origin-bottom" style="height: ${hPct}%;"></div>
+                </div>
+                <div class="text-xs text-stone-700 text-center leading-snug break-words w-full" title="${escapeHtml(item.label)}">${escapeHtml(shortOpt.length > 10 ? shortOpt.slice(0, 10) + '…' : shortOpt)}</div>
+                ${cfg.showCount !== false ? `<span class="text-xs font-mono text-stone-400">${item.count} 人</span>` : ''}
+              </div>
+            `;
+          }).join('');
+          bodyHtml = `
+            <div class="pt-2 overflow-x-auto">
+              <div class="flex items-end gap-3 sm:gap-5 border-b border-stone-200 pb-3 min-w-[320px]">
+                ${colsHtml}
+              </div>
+            </div>
+          `;
+        } else if (style === 'cards') {
           bodyHtml = `<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">` + items.map(item => {
             const pct = Math.round((item.count / item.denom) * 100);
             const isTop = item.count > 0 && item.count === maxCount;
@@ -1064,10 +1157,10 @@
             `;
           }).join('') + `</div>`;
         } else if (style === 'donut') {
-          const svg = renderDonutSvg(items, donutCenterMain, donutCenterSub);
+          const svg = renderPieSvg(items, cfg);
           const legend = items.map((item, idx) => {
             const pct = Math.round((item.count / item.denom) * 100);
-            const dotColor = palette[idx % palette.length];
+            const dotColor = pieColors[idx % pieColors.length];
             return `
               <div class="flex items-start justify-between gap-2 text-xs">
                 <span class="flex items-start gap-2 min-w-0">
@@ -1080,7 +1173,7 @@
           }).join('');
           bodyHtml = `<div class="flex flex-col items-center gap-4 pt-1">${svg}<div class="w-full space-y-2 border-t border-stone-100 pt-3.5">${legend}</div></div>`;
         } else {
-          const gridClass = q.type === 'rating' ? 'space-y-3' : 'grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3.5';
+          const gridClass = 'grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3.5';
           bodyHtml = `<div class="${gridClass}">` + items.map(item => {
             const pct = Math.round((item.count / item.denom) * 100);
             const isTop = item.count > 0 && item.count === maxCount;
@@ -1244,7 +1337,7 @@
 
       if (q.type === 'rating') {
         const heartsHtml = [1, 2, 3, 4, 5].map(n => `
-          <button type="button" data-heart-val="${n}" onclick="selectHeartRating('${escapeHtml(q.id)}', ${n})" aria-label="${n} 顆心" aria-pressed="false" class="heart-rate-btn tactile-btn text-3xl sm:text-4xl leading-none text-stone-300 hover:text-[#D93829]/80 transition-all duration-150 px-1 py-1">
+          <button type="button" data-heart-val="${n}" onclick="selectHeartRating('${escapeHtml(q.id)}', ${n})" aria-label="${n} 顆心" aria-pressed="false" class="heart-rate-btn tactile-btn text-3xl sm:text-4xl leading-none text-stone-300 hover:text-[#D93829]/80 transition-colors duration-150 px-1 py-1">
             ♥
           </button>
         `).join('');
@@ -1617,6 +1710,95 @@
   }
 
   // ==========================================
+  // 10.5 主頁互動：前後對照滑桿 & 3D 結構拆解
+  // ==========================================
+  let homeExplodeFactor = 0.65;
+  let homeActiveLayer = 0;
+
+  window.setHomeCompareSplit = function (pct) {
+    const stage = document.getElementById('home-compare-stage');
+    if (!stage) return;
+    const clamped = Math.max(0, Math.min(100, pct));
+    stage.style.setProperty('--split', clamped + '%');
+  };
+
+  function initHomeCompareSlider() {
+    const stage = document.getElementById('home-compare-stage');
+    if (!stage) return;
+
+    let dragging = false;
+    const updateFromClientX = (clientX) => {
+      const r = stage.getBoundingClientRect();
+      if (!r.width) return;
+      const pct = ((clientX - r.left) / r.width) * 100;
+      window.setHomeCompareSplit(pct);
+    };
+
+    stage.addEventListener('pointerdown', (e) => {
+      dragging = true;
+      stage.setPointerCapture(e.pointerId);
+      updateFromClientX(e.clientX);
+    });
+
+    stage.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      updateFromClientX(e.clientX);
+    });
+
+    const endDrag = () => { dragging = false; };
+    stage.addEventListener('pointerup', endDrag);
+    stage.addEventListener('pointercancel', endDrag);
+  }
+
+  function updateHomeExplodeTransforms() {
+    const layers = document.querySelectorAll('[data-home-layer]');
+    const baseStep = 38 * homeExplodeFactor;
+    layers.forEach((el) => {
+      const idx = Number(el.getAttribute('data-home-layer'));
+      const isSelected = idx === homeActiveLayer;
+      const zOffset = (2 - idx) * baseStep;
+      const pullX = isSelected ? 78 : 0;
+      const pullY = isSelected ? 44 : 0;
+      el.style.transform = `translate3d(${pullX}px, ${pullY}px, ${zOffset.toFixed(1)}px)`;
+      el.classList.toggle('is-active', isSelected);
+      el.classList.toggle('is-dimmed', !isSelected);
+    });
+  }
+
+  window.setHomeExplodeFactor = function (val) {
+    const num = Math.max(0, Math.min(100, Number(val) || 0));
+    homeExplodeFactor = num / 100;
+    const pctEl = document.getElementById('home-explode-pct');
+    if (pctEl) pctEl.textContent = num + '%';
+    const slider = document.getElementById('home-explode-slider');
+    if (slider) {
+      slider.value = num;
+      slider.style.setProperty('--slider-pct', num + '%');
+    }
+    updateHomeExplodeTransforms();
+  };
+
+  window.selectHomeLayer = function (idx) {
+    homeActiveLayer = idx;
+    if (typeof playTactileSound === 'function') playTactileSound();
+    updateHomeExplodeTransforms();
+
+    document.querySelectorAll('[data-home-layer-card]').forEach((card) => {
+      const isSel = Number(card.getAttribute('data-home-layer-card')) === idx;
+      card.classList.toggle('is-selected', isSel);
+      card.className = isSel
+        ? 'home-layer-card is-selected w-full text-left p-4 rounded-xl border border-stone-900 bg-white transition-colors shadow-xs'
+        : 'home-layer-card w-full text-left p-4 rounded-xl border border-[#E2DFD7] bg-white/50 hover:bg-white transition-colors';
+      const badge = card.querySelector('.font-mono');
+      if (badge) {
+        badge.className = isSel
+          ? 'font-mono text-xs text-[#D93829] font-medium'
+          : 'font-mono text-xs text-stone-500';
+      }
+    });
+  };
+
+  // ==========================================
   // 11. 工具函式與初始化
   // ==========================================
   function updateLiveClock() {
@@ -1663,6 +1845,8 @@
     loadSavedState();
     initCustomCursor();
     initScrollStagger();
+    initHomeCompareSlider();
+    window.setHomeExplodeFactor(65);
     initDrawCanvas();
     renderSimulatorDisplay();
     renderNotes();

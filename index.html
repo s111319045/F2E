@@ -90,27 +90,33 @@
     <div id="page-home" class="page-view is-active">
 
       <!-- Hero 區塊 -->
-      <section id="hero" class="min-h-[calc(100dvh-4rem)] flex items-center justify-center py-12 sm:py-16 px-4 sm:px-6 max-w-6xl mx-auto">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center w-full">
+      <section id="hero" class="py-14 sm:py-20 lg:py-24 px-4 sm:px-6 max-w-6xl mx-auto">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-center w-full">
 
-          <div class="lg:col-span-6 space-y-6 text-left">
-            <h1 class="text-3xl sm:text-4xl lg:text-5xl font-bold text-stone-900 tracking-tight leading-tight">
+          <div class="lg:col-span-6 space-y-7 text-left">
+            <h1 class="text-4xl sm:text-5xl lg:text-[52px] font-bold text-stone-900 tracking-tight leading-[1.16]">
               <span class="editorial-mask-line"><span class="editorial-mask-text">無聲的默契，</span></span>
               <span class="editorial-mask-line"><span class="editorial-mask-text">剛剛好的距離。</span></span>
             </h1>
 
             <p class="text-base sm:text-lg text-stone-600 leading-relaxed max-w-lg">
-              專為合租生活打造的低功耗電子紙看板。不發光、免牽線，無聲化解室友間所有的日常尷尬與摩擦。
+              一塊貼在房門與冰箱上的 7.5 吋雙色電子紙看板。不發光、免牽線，讓同住室友不用開口、不必翻群組，路過一眼就看懂彼此的作息與家事提醒。
             </p>
 
-            <div class="pt-2 flex flex-wrap items-center gap-3">
-              <button type="button" onclick="switchPage('interactive')" class="tactile-btn px-6 py-3.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-medium text-sm shadow-sm flex items-center gap-2">
+            <div class="pt-1 flex flex-wrap items-center gap-3">
+              <button type="button" onclick="switchPage('interactive')" class="tactile-btn px-6 py-3.5 rounded-full bg-stone-900 hover:bg-stone-800 text-white font-medium text-sm shadow-sm flex items-center gap-2">
                 <span>前往模擬體驗</span>
                 <i data-lucide="arrow-right" class="w-4 h-4"></i>
               </button>
-              <button type="button" onclick="openPreorderModal()" class="tactile-btn px-5 py-3.5 rounded-xl bg-white hover:bg-stone-50 border border-[#E2DFD7] text-stone-700 font-medium text-sm flex items-center gap-2">
-                <span>預約產品體驗</span>
-              </button>
+              <a href="#home-anatomy" class="tactile-btn px-5 py-3.5 rounded-full bg-white hover:bg-stone-50 border border-[#E2DFD7] text-stone-800 font-medium text-sm flex items-center gap-2">
+                <span>看 12mm 結構拆解</span>
+              </a>
+            </div>
+
+            <div class="pt-4 border-t border-[#E2DFD7] flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-mono text-stone-500">
+              <span>7.5" 三色水墨屏</span>
+              <span>12mm 俐落薄框</span>
+              <span>180 天零耗電續航</span>
             </div>
           </div>
 
@@ -119,10 +125,7 @@
             <div class="w-full max-w-[480px]">
               <div class="epd-frame p-4 sm:p-5 relative overflow-hidden flex flex-col justify-between">
                 <div class="flex items-center justify-between px-2 pb-3 text-stone-500 text-xs font-mono border-b border-stone-800">
-                  <span class="flex items-center gap-1.5">
-                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-                    <span>SYNCED · 7.5" DISPLAY</span>
-                  </span>
+                  <span>SYNCED 7.5" DISPLAY</span>
                   <span class="text-xs text-stone-400">ESP32 LOW POWER</span>
                 </div>
 
@@ -163,7 +166,7 @@
                 </div>
 
                 <div class="pt-3 px-2 text-center text-xs text-stone-400 border-t border-stone-800">
-                  7.5 吋雙色電子紙 · 靜態 0 瓦耗電
+                  7.5 吋雙色電子紙 / 靜態 0 瓦耗電
                 </div>
               </div>
             </div>
@@ -172,75 +175,293 @@
         </div>
       </section>
 
-      <!-- 兩大合租生活場景 -->
-      <section id="scenarios" class="py-16 sm:py-20 border-t border-[#E2DFD7] bg-[#EEECE6]/40 transition-colors duration-300">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 space-y-10">
-          <div class="max-w-2xl text-left">
-            <h2 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 tracking-tight leading-snug">
-              把生活瑣事透明化，留給彼此自在呼吸的空間
+      <!-- 兩大合租生活實景 (視覺層次 + 實景攝影) -->
+      <section id="scenarios" class="py-20 sm:py-28 border-t border-[#E2DFD7] bg-[#EEECE6]/45 transition-colors duration-300">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 space-y-14">
+          <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <h2 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 tracking-tight leading-snug max-w-xl">
+              把生活瑣事留在對的地方，留給彼此自在呼吸的空間
             </h2>
+            <p class="text-sm text-stone-500 max-w-sm">
+              貼在房門與冰箱上，路過一眼看懂彼此節奏。
+            </p>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <article class="scroll-stagger-item paper-card p-7 sm:p-8 flex flex-col justify-between space-y-6" style="--stagger-delay: 0ms;">
-              <div class="space-y-3">
-                <div class="flex items-center text-stone-500">
-                  <i data-lucide="shield" class="w-5 h-5 text-stone-800"></i>
-                </div>
-                <h3 class="text-xl font-bold text-stone-900">房門掛牌：隱私與社交電量</h3>
-                <p class="text-sm sm:text-base text-stone-600 leading-relaxed">
-                  結束整天工作回家，想安靜休息卻不好意思回絕室友。門牌即時同步狀態，看一眼燈號心領神會，不必敲門探頭。
-                </p>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-10">
+            <article class="scroll-stagger-item space-y-5" style="--stagger-delay: 0ms;">
+              <div class="home-photo-plate aspect-[16/10] shadow-md">
+                <img src="assets/hero-door.jpg" alt="貼附於淺橡木房門上的 7.5 吋霧面雙色電子紙同步板" />
               </div>
-              <div class="pt-4 border-t border-stone-100 flex items-center text-xs text-stone-500">
-                <span>門外專注勿擾</span>
+              <div class="space-y-2 px-1">
+                <div class="flex items-baseline justify-between">
+                  <h3 class="text-xl font-bold text-stone-900">房門掛牌：溫柔的隱私界線</h3>
+                  <span class="font-mono text-xs text-stone-500">DOOR</span>
+                </div>
+                <p class="text-sm sm:text-base text-stone-600 leading-relaxed">
+                  下班回到家只想戴耳機放空，卻不好意思直接拒絕聊天。一指切換社交電量，室友經過房門一看即懂，不必敲門也不必尷尬解釋。
+                </p>
               </div>
             </article>
 
-            <article class="scroll-stagger-item paper-card p-7 sm:p-8 flex flex-col justify-between space-y-6" style="--stagger-delay: 100ms;">
-              <div class="space-y-3">
-                <div class="flex items-center text-stone-500">
-                  <i data-lucide="shopping-bag" class="w-5 h-5 text-stone-800"></i>
-                </div>
-                <h3 class="text-xl font-bold text-stone-900">冰箱看板：公用備忘與採買</h3>
-                <p class="text-sm sm:text-base text-stone-600 leading-relaxed">
-                  洗碗精或衛生紙快沒了，路過冰箱按一下便條。正在超市採買的室友手機即刻收到推播，下班順路即時救援。
-                </p>
+            <article class="scroll-stagger-item space-y-5" style="--stagger-delay: 120ms;">
+              <div class="home-photo-plate aspect-[16/10] shadow-md">
+                <img src="assets/scene-fridge.jpg" alt="磁吸於白色極簡冰箱門上的電子紙居家便條同步板" />
               </div>
-              <div class="pt-4 border-t border-stone-100 flex items-center text-xs text-stone-500">
-                <span>公用耗材採買</span>
+              <div class="space-y-2 px-1">
+                <div class="flex items-baseline justify-between">
+                  <h3 class="text-xl font-bold text-stone-900">冰箱看板：公用耗材與家事接力</h3>
+                  <span class="font-mono text-xs text-stone-500">KITCHEN</span>
+                </div>
+                <p class="text-sm sm:text-base text-stone-600 leading-relaxed">
+                  衛生紙快見底、今天輪到誰倒垃圾，不再沉沒在被洗掉的聊天群組裡。路過廚房瞄一眼，採買與家事自然接手。
+                </p>
               </div>
             </article>
           </div>
         </div>
       </section>
 
-      <!-- 硬體規格介紹 -->
-      <section id="tech" class="py-16 sm:py-20 border-t border-[#E2DFD7] max-w-6xl mx-auto px-4 sm:px-6">
+      <!-- 痛點前後對照 (Before / After Comparison) -->
+      <section id="home-compare" class="py-20 sm:py-28 border-t border-[#E2DFD7]">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 space-y-10">
+          <div class="space-y-2 max-w-2xl">
+            <h2 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 tracking-tight leading-snug">
+              把溝通從手機還給空間
+            </h2>
+            <p class="text-sm sm:text-base text-stone-600 leading-relaxed">
+              左右拖動朱紅滑桿，直覺比較聊天群組與實體看板的差別。
+            </p>
+          </div>
+
+          <div id="home-compare-stage" class="home-compare-stage h-[400px] sm:h-[430px] scroll-stagger-item" style="--split: 50%;">
+            <!-- BEFORE 層：傳統群組轟炸 -->
+            <div class="home-compare-before absolute inset-0 bg-[#ECEAE4] p-6 sm:p-10 flex flex-col justify-between">
+              <div class="flex items-center justify-between">
+                <span class="px-3 py-1 rounded-full bg-stone-900/10 text-stone-700 text-xs font-medium">BEFORE 傳統聊天群組</span>
+                <span class="font-mono text-xs text-[#D93829] font-medium">14 則未讀通知</span>
+              </div>
+
+              <div class="max-w-md mx-auto w-full space-y-2.5 my-auto">
+                <div class="home-chat-bubble p-3.5 rounded-2xl rounded-tl-sm bg-white border border-stone-900/10 shadow-xs text-xs sm:text-sm text-stone-900">
+                  <div class="flex justify-between text-[11px] text-stone-500 mb-1"><span>室友 B</span><span>18:12</span></div>
+                  你在房間嗎？剛剛敲門沒人應，想借一下延長線
+                </div>
+                <div class="home-chat-bubble p-3.5 rounded-2xl rounded-tl-sm bg-white border border-stone-900/10 shadow-xs text-xs sm:text-sm text-stone-900">
+                  <div class="flex justify-between text-[11px] text-stone-500 mb-1"><span>室友 C</span><span>19:40</span></div>
+                  衛生紙是不是沒了？我昨天忘記滑前面訊息...
+                </div>
+                <div class="home-chat-bubble p-3.5 rounded-2xl rounded-tl-sm bg-white border border-[#D93829]/40 shadow-xs text-xs sm:text-sm text-stone-900">
+                  <div class="flex justify-between text-[11px] text-[#D93829] mb-1"><span>室友 A（標記所有人）</span><span>20:28</span></div>
+                  垃圾車已經開走了！！今天不是輪到小安倒嗎？
+                </div>
+              </div>
+
+              <div class="text-xs text-stone-500 flex justify-between">
+                <span>訊息被洗掉、開口像在催促</span>
+                <span class="font-mono">HIGH FRICTION</span>
+              </div>
+            </div>
+
+            <!-- AFTER 層：Synk.paper 靜默實體看板 -->
+            <div class="home-compare-after bg-[#191816] text-[#F6F5F0] p-6 sm:p-10 flex flex-col justify-between">
+              <div class="flex items-center justify-between">
+                <span class="px-3 py-1 rounded-full bg-white/10 text-[#F6F5F0] text-xs font-medium">AFTER Synk.paper 實體看板</span>
+                <span class="font-mono text-xs text-stone-400">0 則手機通知</span>
+              </div>
+
+              <div class="home-epd-card max-w-md mx-auto w-full rounded-xl bg-[#EBE7DE] text-stone-900 p-5 sm:p-6 border border-white/20 shadow-2xl space-y-4 my-auto">
+                <div class="flex items-center justify-between border-b border-stone-900/15 pb-2 text-xs">
+                  <span class="font-bold">今日空間同步</span>
+                  <span class="font-mono text-[#D93829] font-medium">0W 靜默顯示</span>
+                </div>
+                <div class="grid grid-cols-2 gap-3 text-xs">
+                  <div class="home-epd-subcard p-3 rounded-lg bg-[#F6F3EC] border border-stone-900/20 space-y-1">
+                    <div class="font-mono text-[10px] text-[#D93829]">DOOR A</div>
+                    <div class="font-bold text-sm">戴耳機剪片中</div>
+                    <div class="home-epd-muted text-stone-500">21:00 後可敲門</div>
+                  </div>
+                  <div class="home-epd-subcard p-3 rounded-lg bg-[#F6F3EC] border border-stone-900/20 space-y-1">
+                    <div class="font-mono text-[10px] text-stone-800">KITCHEN</div>
+                    <div class="font-bold text-sm">補衛生紙 / 倒垃圾</div>
+                    <div class="home-epd-muted text-stone-500">室友 C 已接手</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="text-xs text-stone-400 flex justify-between">
+                <span>路過 0.5 秒看懂，不必開啟任何 App</span>
+                <span class="font-mono">ZERO NOISE</span>
+              </div>
+            </div>
+
+            <!-- 朱紅分隔線 -->
+            <div class="home-compare-divider">
+              <div class="home-compare-handle">
+                <i data-lucide="move-horizontal" class="w-4 h-4"></i>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 12mm 3D 爆炸圖結構拆解 (Exploded View) + 工藝微距 -->
+      <section id="home-anatomy" class="py-20 sm:py-28 border-t border-[#E2DFD7] bg-[#EEECE6]/45 transition-colors duration-300">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 space-y-16">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+            <!-- 左側：3D 結構拆解 -->
+            <div class="lg:col-span-6 space-y-6">
+              <div class="space-y-2">
+                <h2 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 tracking-tight leading-snug">
+                  12 mm 裡的五層克制工藝
+                </h2>
+                <p class="text-sm sm:text-base text-stone-600 leading-relaxed">
+                  拖動展開滑桿或點擊任一層級，透視 Synk.paper 如何在 12 毫米內整合半年續航與強磁吸結構。
+                </p>
+              </div>
+
+              <div class="paper-card p-5 sm:p-6">
+                <div class="home-explode-viewport">
+                  <div id="home-explode-stack" class="home-explode-stack">
+                    <div class="home-hw-layer layer-magnet" data-home-layer="4" onclick="selectHomeLayer(4)">
+                      <span class="font-mono text-[10px] opacity-80">05 / N52 MAGNET</span>
+                      <span class="text-xs font-semibold">釹鐵硼強磁 + 防刮矽膠</span>
+                    </div>
+                    <div class="home-hw-layer layer-pcb" data-home-layer="3" onclick="selectHomeLayer(3)">
+                      <span class="font-mono text-[10px] opacity-80">04 / BATTERY & MCU</span>
+                      <span class="text-xs font-semibold">2000mAh / ESP32-S3</span>
+                    </div>
+                    <div class="home-hw-layer layer-frame" data-home-layer="2" onclick="selectHomeLayer(2)">
+                      <span class="font-mono text-[10px] opacity-75">03 / CNC CHASSIS</span>
+                      <span class="text-xs font-semibold">陽極氧化鋁合金中框</span>
+                    </div>
+                    <div class="home-hw-layer layer-eink" data-home-layer="1" onclick="selectHomeLayer(1)">
+                      <span class="font-mono text-[10px] text-[#D93829]">02 / 7.5" E-INK</span>
+                      <span class="text-xs font-bold text-stone-900">黑白紅三色微膠囊水墨</span>
+                    </div>
+                    <div class="home-hw-layer layer-glass is-active" data-home-layer="0" onclick="selectHomeLayer(0)">
+                      <span class="font-mono text-[10px] text-stone-600">01 / ANTI-GLARE</span>
+                      <span class="text-xs font-bold text-stone-900">微蝕刻霧面抗眩面板</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="pt-4 border-t border-[#E2DFD7] space-y-2">
+                  <div class="flex items-center justify-between text-xs text-stone-600">
+                    <span>結構展開程度</span>
+                    <span id="home-explode-pct" class="font-mono font-medium text-stone-900">65%</span>
+                  </div>
+                  <input id="home-explode-slider" type="range" min="0" max="100" value="65" oninput="setHomeExplodeFactor(this.value)" class="home-architect-slider" aria-label="展開硬體分層結構" />
+                </div>
+              </div>
+            </div>
+
+            <!-- 右側：五層細節互動清單 -->
+            <div class="lg:col-span-6 space-y-3">
+              <button type="button" onclick="selectHomeLayer(0)" data-home-layer-card="0" class="home-layer-card is-selected w-full text-left p-4 rounded-xl border border-stone-900 bg-white transition-colors">
+                <div class="flex items-baseline justify-between">
+                  <span class="font-bold text-sm sm:text-base text-stone-900">01 霧面抗眩光微蝕刻面板</span>
+                  <span class="font-mono text-xs text-[#D93829] font-medium">0.8 mm</span>
+                </div>
+                <p class="text-xs sm:text-sm text-stone-600 mt-1">打散直射日光與室內吸頂燈反光，從 178 度斜角路過依然清晰如紙本。</p>
+              </button>
+
+              <button type="button" onclick="selectHomeLayer(1)" data-home-layer-card="1" class="home-layer-card w-full text-left p-4 rounded-xl border border-[#E2DFD7] bg-white/50 hover:bg-white transition-colors">
+                <div class="flex items-baseline justify-between">
+                  <span class="font-bold text-sm sm:text-base text-stone-900">02 7.5 吋黑白紅三色微膠囊電子紙</span>
+                  <span class="font-mono text-xs text-stone-500">1.4 mm</span>
+                </div>
+                <p class="text-xs sm:text-sm text-stone-600 mt-1">800×480 雙穩態顯示，斷電畫面依然鎖定，朱紅專用於急迫提醒。</p>
+              </button>
+
+              <button type="button" onclick="selectHomeLayer(2)" data-home-layer-card="2" class="home-layer-card w-full text-left p-4 rounded-xl border border-[#E2DFD7] bg-white/50 hover:bg-white transition-colors">
+                <div class="flex items-baseline justify-between">
+                  <span class="font-bold text-sm sm:text-base text-stone-900">03 CNC 陽極氧化鋁合金中框</span>
+                  <span class="font-mono text-xs text-stone-500">6.2 mm</span>
+                </div>
+                <p class="text-xs sm:text-sm text-stone-600 mt-1">極細倒角與霧面噴砂塗層，消弭科技產品的塑膠感，自然融入原木門與牆面。</p>
+              </button>
+
+              <button type="button" onclick="selectHomeLayer(3)" data-home-layer-card="3" class="home-layer-card w-full text-left p-4 rounded-xl border border-[#E2DFD7] bg-white/50 hover:bg-white transition-colors">
+                <div class="flex items-baseline justify-between">
+                  <span class="font-bold text-sm sm:text-base text-stone-900">04 ESP32-S3 主控與 2000mAh 鋰電池</span>
+                  <span class="font-mono text-xs text-stone-500">2.4 mm</span>
+                </div>
+                <p class="text-xs sm:text-sm text-stone-600 mt-1">深度休眠待機電流低於 18 µA，配合 USB-C 充電孔，一年僅需充電兩次。</p>
+              </button>
+
+              <button type="button" onclick="selectHomeLayer(4)" data-home-layer-card="4" class="home-layer-card w-full text-left p-4 rounded-xl border border-[#E2DFD7] bg-white/50 hover:bg-white transition-colors">
+                <div class="flex items-baseline justify-between">
+                  <span class="font-bold text-sm sm:text-base text-stone-900">05 N52 強磁陣列與無痕防刮背墊</span>
+                  <span class="font-mono text-xs text-stone-500">1.2 mm</span>
+                </div>
+                <p class="text-xs sm:text-sm text-stone-600 mt-1">直接吸附冰箱門不滑落，附贈無痕背掛片與棉麻掛繩，租屋退租零殘膠。</p>
+              </button>
+            </div>
+          </div>
+
+          <!-- 工藝微距實拍 -->
+          <figure class="space-y-3 scroll-stagger-item">
+            <div class="home-photo-plate aspect-[16/9] max-h-[460px] shadow-md">
+              <img src="assets/detail-frame.jpg" alt="12 毫米霧面陽極氧化鋁合金邊框與紙感電子紙微距細節" />
+            </div>
+            <figcaption class="flex items-center justify-between text-xs text-stone-500 px-1">
+              <span>工藝微距：霧面陽極黑鋁框與紙本漫反射肌理</span>
+              <span class="font-mono">CHAMFER 0.4mm / MATTE FINISH</span>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- 硬體規格介紹 (去模板化細線矩陣 + 體驗收尾 CTA) -->
+      <section id="tech" class="py-20 sm:py-28 border-t border-[#E2DFD7] max-w-6xl mx-auto px-4 sm:px-6 space-y-16">
         <div class="space-y-10">
-          <div class="max-w-2xl text-left">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <h2 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 tracking-tight leading-snug">
               為低功耗與生活美感雕琢的純粹硬體
             </h2>
+            <p class="text-sm text-stone-500 max-w-xs">不追求炫目燈效，只為融入牆面與木門而生。</p>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            <article class="scroll-stagger-item paper-card p-6 space-y-2" style="--stagger-delay: 0ms;">
-              <div class="text-xl font-bold text-stone-900">7.5" E-Ink</div>
-              <p class="text-xs sm:text-sm text-stone-600">800×480 雙色水墨屏，漫反射無刺眼背光</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-l border-[#E2DFD7]">
+            <article class="scroll-stagger-item p-7 border-r border-b border-[#E2DFD7] space-y-2.5" style="--stagger-delay: 0ms;">
+              <div class="font-mono text-2xl font-medium text-stone-900">7.5"</div>
+              <h3 class="text-base font-bold text-stone-900">黑白紅三色水墨屏</h3>
+              <p class="text-xs sm:text-sm text-stone-600 leading-relaxed">800×480 高對比霧面漫反射，大太陽下清晰、關燈後零藍光。</p>
             </article>
-            <article class="scroll-stagger-item paper-card p-6 space-y-2" style="--stagger-delay: 80ms;">
-              <div class="text-xl font-bold text-stone-900">ESP32-S3</div>
-              <p class="text-xs sm:text-sm text-stone-600">雙核心低功耗微處理器，支援深度睡眠模式</p>
+            <article class="scroll-stagger-item p-7 border-r border-b border-[#E2DFD7] space-y-2.5" style="--stagger-delay: 80ms;">
+              <div class="font-mono text-2xl font-medium text-stone-900">12 mm</div>
+              <h3 class="text-base font-bold text-stone-900">俐落薄型機身</h3>
+              <p class="text-xs sm:text-sm text-stone-600 leading-relaxed">緊貼房門與冰箱表面不突兀，開關門不會碰撞門框。</p>
             </article>
-            <article class="scroll-stagger-item paper-card p-6 space-y-2" style="--stagger-delay: 160ms;">
-              <div class="text-xl font-bold text-stone-900">180 天續航</div>
-              <p class="text-xs sm:text-sm text-stone-600">2000mAh 鋰電池，每日微刷新 15 次免充電</p>
+            <article class="scroll-stagger-item p-7 border-r border-b border-[#E2DFD7] space-y-2.5" style="--stagger-delay: 160ms;">
+              <div class="font-mono text-2xl font-medium text-[#D93829]">180 天</div>
+              <h3 class="text-base font-bold text-stone-900">靜態零耗電續航</h3>
+              <p class="text-xs sm:text-sm text-stone-600 leading-relaxed">2000mAh 鋰電池，僅在刷新畫面瞬間耗電，充電一次用半年。</p>
             </article>
-            <article class="scroll-stagger-item paper-card p-6 space-y-2" style="--stagger-delay: 240ms;">
-              <div class="text-xl font-bold text-stone-900">MQTT / BLE</div>
-              <p class="text-xs sm:text-sm text-stone-600">輕量級物聯網協定，室內無縫自動配對同步</p>
+            <article class="scroll-stagger-item p-7 border-r border-b border-[#E2DFD7] space-y-2.5" style="--stagger-delay: 240ms;">
+              <div class="font-mono text-2xl font-medium text-stone-900">MQTT / BLE</div>
+              <h3 class="text-base font-bold text-stone-900">輕量無線與磁吸安裝</h3>
+              <p class="text-xs sm:text-sm text-stone-600 leading-relaxed">室內無縫自動同步，N52 強磁配無痕掛片，租屋不留殘膠。</p>
             </article>
+          </div>
+        </div>
+
+        <!-- 轉換收尾區塊 -->
+        <div class="rounded-3xl bg-[#191816] text-[#F6F5F0] p-8 sm:p-12 flex flex-col lg:flex-row lg:items-center justify-between gap-8 scroll-stagger-item">
+          <div class="space-y-2 max-w-xl">
+            <h3 class="text-2xl sm:text-3xl font-bold tracking-tight">想感受一下它的安靜嗎？</h3>
+            <p class="text-sm sm:text-base text-stone-400 leading-relaxed">
+              直接進到互動模擬頁親手切換社交電量、貼便條與手繪塗鴉，或留下聯絡方式預約實機體驗。
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 shrink-0">
+            <button type="button" onclick="switchPage('interactive')" class="home-cta-primary tactile-btn px-6 py-3.5 rounded-full bg-[#F6F5F0] hover:bg-white text-stone-900 font-medium text-sm flex items-center gap-2">
+              <span>前往模擬體驗</span>
+              <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </button>
+            <button type="button" onclick="openPreorderModal()" class="tactile-btn px-5 py-3.5 rounded-full border border-white/25 hover:border-white text-[#F6F5F0] font-medium text-sm">
+              預約體驗
+            </button>
           </div>
         </div>
       </section>
