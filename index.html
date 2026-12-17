@@ -112,12 +112,6 @@
                 <span>看 12mm 結構拆解</span>
               </a>
             </div>
-
-            <div class="pt-4 border-t border-[#E2DFD7] flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-mono text-stone-500">
-              <span>7.5" 三色水墨屏</span>
-              <span>12mm 俐落薄框</span>
-              <span>180 天零耗電續航</span>
-            </div>
           </div>
 
           <!-- 右欄：實體 7.5 吋 3:2 電子紙看板 -->
@@ -296,15 +290,15 @@
 
       <!-- 12mm 3D 爆炸圖結構拆解 (Exploded View) + 工藝微距 -->
       <section id="home-anatomy" class="py-20 sm:py-28 border-t border-[#E2DFD7] bg-[#EEECE6]/45 transition-colors duration-300">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 space-y-16">
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            <!-- 左側：3D 結構拆解 -->
-            <div class="lg:col-span-6 space-y-6">
-              <h2 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 tracking-tight leading-snug">
-                12 mm 裡的五層克制工藝
-              </h2>
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 space-y-12">
+          <h2 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-stone-900 tracking-tight leading-snug">
+            12 mm 裡的五層克制工藝
+          </h2>
 
-              <div class="paper-card p-5 sm:p-6">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
+            <!-- 左側：3D 結構拆解 -->
+            <div class="lg:col-span-6">
+              <div class="paper-card h-full p-6 sm:p-8 flex items-center justify-center">
                 <div class="home-explode-viewport">
                   <div id="home-explode-stack" class="home-explode-stack">
                     <div class="home-hw-layer layer-magnet" data-home-layer="4" onclick="selectHomeLayer(4)">
@@ -329,19 +323,11 @@
                     </div>
                   </div>
                 </div>
-
-                <div class="pt-4 border-t border-[#E2DFD7] space-y-2">
-                  <div class="flex items-center justify-between text-xs text-stone-600">
-                    <span>結構展開程度</span>
-                    <span id="home-explode-pct" class="font-mono font-medium text-stone-900">65%</span>
-                  </div>
-                  <input id="home-explode-slider" type="range" min="0" max="100" value="65" oninput="setHomeExplodeFactor(this.value)" class="home-architect-slider" aria-label="展開硬體分層結構" />
-                </div>
               </div>
             </div>
 
             <!-- 右側：五層細節互動清單 -->
-            <div class="lg:col-span-6 space-y-3">
+            <div class="lg:col-span-6 flex flex-col justify-between gap-3">
               <button type="button" onclick="selectHomeLayer(0)" data-home-layer-card="0" class="home-layer-card is-selected w-full text-left p-4 rounded-xl border border-stone-900 bg-white transition-colors">
                 <div class="flex items-baseline justify-between">
                   <span class="font-bold text-sm sm:text-base text-stone-900">01 霧面抗眩光微蝕刻面板</span>
@@ -383,17 +369,38 @@
               </button>
             </div>
           </div>
+        </div>
+      </section>
 
-          <!-- 工藝微距實拍 -->
-          <figure class="space-y-3 scroll-stagger-item">
-            <div class="home-photo-plate aspect-[16/9] max-h-[460px] shadow-md">
-              <img src="assets/detail-frame.jpg" alt="12 毫米霧面陽極氧化鋁合金邊框與紙感電子紙微距細節" />
-            </div>
-            <figcaption class="flex items-center justify-between text-xs text-stone-500 px-1">
-              <span>工藝微距：霧面陽極黑鋁框與紙本漫反射肌理</span>
-              <span class="font-mono">CHAMFER 0.4mm / MATTE FINISH</span>
-            </figcaption>
-          </figure>
+      <!-- 工藝微距全螢幕滿版視覺帶 + 互動工藝熱點 (Full-Bleed Interactive Craft Hotspots) -->
+      <section id="home-craft-bleed" class="craft-bleed-section relative w-full h-[65vh] sm:h-[82vh] lg:h-[calc(100dvh-4rem)] border-t border-[#E2DFD7] overflow-hidden bg-[#E7E2D8]">
+        <img id="craft-bleed-img" src="assets/detail-frame.jpg" alt="12 毫米霧面陽極氧化鋁合金邊框與紙感電子紙微距細節" class="craft-bleed-img w-full h-full object-cover object-center block" />
+
+        <!-- 熱點 1：朱紅重點墨水點 -->
+        <div class="craft-hotspot" style="left: 36.2%; top: 15.5%;" data-craft-x="36.2" data-craft-y="15.5">
+          <button type="button" class="craft-reticle" aria-label="三色水墨顯色"></button>
+          <div class="craft-callout is-right">
+            <div class="craft-callout-title">三色水墨顯色</div>
+            <p class="craft-callout-desc">朱紅色專門保留給勿擾與急迫提醒，一眼辨識不刺眼。</p>
+          </div>
+        </div>
+
+        <!-- 熱點 2：微蝕刻霧面紙感螢幕 -->
+        <div class="craft-hotspot" style="left: 58.5%; top: 28.5%;" data-craft-x="58.5" data-craft-y="28.5">
+          <button type="button" class="craft-reticle" aria-label="微蝕刻紙感螢幕"></button>
+          <div class="craft-callout is-left">
+            <div class="craft-callout-title">微蝕刻紙感螢幕</div>
+            <p class="craft-callout-desc">霧面漫反射抗眩光，斜角日照下依然清晰如紙本。</p>
+          </div>
+        </div>
+
+        <!-- 熱點 3：12mm CNC 陽極氧化鋁合金框 -->
+        <div class="craft-hotspot" style="left: 51%; top: 59%;" data-craft-x="51" data-craft-y="59">
+          <button type="button" class="craft-reticle" aria-label="12mm 陽極鋁合金框"></button>
+          <div class="craft-callout is-top">
+            <div class="craft-callout-title">12mm 陽極鋁合金框</div>
+            <p class="craft-callout-desc">CNC 細緻倒角配霧面噴砂，消弭塑膠感、自然融入牆面。</p>
+          </div>
         </div>
       </section>
 

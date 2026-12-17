@@ -1788,7 +1788,7 @@
   // ==========================================
   // 10.5 主頁互動：前後對照滑桿 & 3D 結構拆解
   // ==========================================
-  let homeExplodeFactor = 0.65;
+  const HOME_EXPLODE_FACTOR = 0.78;
   let homeActiveLayer = 0;
 
   window.setHomeCompareSplit = function (pct) {
@@ -1828,8 +1828,8 @@
 
   function updateHomeExplodeTransforms() {
     const layers = document.querySelectorAll('[data-home-layer]');
-    const stepY = 38 * homeExplodeFactor;
-    const stepZ = 22 * homeExplodeFactor;
+    const stepY = 38 * HOME_EXPLODE_FACTOR;
+    const stepZ = 22 * HOME_EXPLODE_FACTOR;
     layers.forEach((el) => {
       const idx = Number(el.getAttribute('data-home-layer'));
       const isSelected = idx === homeActiveLayer;
@@ -1841,19 +1841,6 @@
       el.classList.toggle('is-dimmed', !isSelected);
     });
   }
-
-  window.setHomeExplodeFactor = function (val) {
-    const num = Math.max(0, Math.min(100, Number(val) || 0));
-    homeExplodeFactor = num / 100;
-    const pctEl = document.getElementById('home-explode-pct');
-    if (pctEl) pctEl.textContent = num + '%';
-    const slider = document.getElementById('home-explode-slider');
-    if (slider) {
-      slider.value = num;
-      slider.style.setProperty('--slider-pct', num + '%');
-    }
-    updateHomeExplodeTransforms();
-  };
 
   window.selectHomeLayer = function (idx) {
     homeActiveLayer = idx;
@@ -1874,6 +1861,48 @@
       }
     });
   };
+
+  function initCraftHotspots() {
+    const section = document.getElementById('home-craft-bleed');
+    const img = document.getElementById('craft-bleed-img');
+    if (!section || !img) return;
+
+    const hotspots = section.querySelectorAll('.craft-hotspot');
+
+    const activate = (spot) => {
+      const x = spot.getAttribute('data-craft-x') || '50';
+      const y = spot.getAttribute('data-craft-y') || '50';
+      img.style.transformOrigin = `${x}% ${y}%`;
+      section.classList.add('has-focus');
+      hotspots.forEach((h) => h.classList.toggle('is-active', h === spot));
+    };
+
+    const clear = () => {
+      section.classList.remove('has-focus');
+      hotspots.forEach((h) => h.classList.remove('is-active'));
+    };
+
+    hotspots.forEach((spot) => {
+      const btn = spot.querySelector('.craft-reticle');
+      spot.addEventListener('pointerenter', (e) => {
+        if (e.pointerType !== 'touch') activate(spot);
+      });
+      spot.addEventListener('pointerleave', (e) => {
+        if (e.pointerType !== 'touch') clear();
+      });
+      if (btn) {
+        btn.addEventListener('focus', () => activate(spot));
+        btn.addEventListener('blur', clear);
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (spot.classList.contains('is-active')) clear();
+          else activate(spot);
+        });
+      }
+    });
+
+    section.addEventListener('click', clear);
+  }
 
   // ==========================================
   // 11. 工具函式與初始化
@@ -1923,7 +1952,8 @@
     initCustomCursor();
     initScrollStagger();
     initHomeCompareSlider();
-    window.setHomeExplodeFactor(65);
+    updateHomeExplodeTransforms();
+    initCraftHotspots();
     initDrawCanvas();
     renderSimulatorDisplay();
     renderNotes();
